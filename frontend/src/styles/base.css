@@ -2,6 +2,10 @@
   color-scheme: light;
 }
 
+[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 *,
 *::before,
 *::after {
@@ -21,6 +25,7 @@ body {
   font-weight: var(--text-body-weight);
   color: var(--text);
   background-color: var(--bg);
+  transition: background-color 200ms ease, color 200ms ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -102,7 +107,7 @@ h1,
   line-height: var(--text-h1-lh);
   font-weight: var(--text-h1-weight);
   letter-spacing: -0.015em;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 h2,
@@ -111,7 +116,7 @@ h2,
   line-height: var(--text-h2-lh);
   font-weight: var(--text-h2-weight);
   letter-spacing: -0.01em;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-body {
@@ -134,7 +139,7 @@ h2,
 
 /* Accessible focus ring */
 :focus-visible {
-  outline: 2px solid var(--navy-900);
+  outline: 2px solid var(--focus-color);
   outline-offset: 2px;
 }
 

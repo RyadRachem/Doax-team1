@@ -39,7 +39,7 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius);
-  color: var(--navy-900);
+  color: var(--heading);
   transition: background-color var(--transition-fast);
 }
 
@@ -69,7 +69,7 @@
   font-size: var(--text-h2-size);
   line-height: var(--text-h2-lh);
   font-weight: 600;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-ai-panel__starters {
@@ -86,7 +86,7 @@
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background-color: var(--bg);
-  color: var(--navy-900);
+  color: var(--heading);
   font-size: var(--text-small-size);
   line-height: var(--text-small-lh);
   font-weight: 500;
@@ -115,7 +115,7 @@
   align-self: flex-end;
   max-width: 85%;
   background-color: var(--lavender-100);
-  color: var(--navy-900);
+  color: var(--heading);
   font-weight: 500;
 }
 
@@ -158,7 +158,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-ai-card__confirm-title-wrap svg {
@@ -170,7 +170,7 @@
   font-size: var(--text-nav-size);
   line-height: var(--text-nav-lh);
   font-weight: 700;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-ai-card__role {
@@ -203,7 +203,7 @@
 }
 
 .rc-ai-card__criterion-label {
-  color: var(--navy-900);
+  color: var(--heading);
   font-weight: 500;
 }
 
@@ -336,7 +336,7 @@
   width: 6px;
   height: 6px;
   border-radius: var(--radius-circle);
-  background-color: var(--navy-900);
+  background-color: var(--text-muted);
   animation: rc-blink 1.2s infinite ease-in-out;
 }
 
@@ -401,7 +401,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 /* Navy composer bar */

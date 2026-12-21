@@ -4,6 +4,7 @@ import { Card } from '../../components/Card.jsx';
 import { Button } from '../../components/Button.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
 import { useToast } from '../../components/useToast.js';
+import { SKILL_TIER_KEYS } from '../../config/workflow.js';
 import { useAuth } from '../../auth/useAuth.js';
 import { reviewRecruitmentRequest, useRecruitmentStore } from '../../services/recruitmentService.js';
 
@@ -23,22 +24,29 @@ export default function DrhRequestsPage() {
       return;
     }
 
-    reviewRecruitmentRequest({
-      id: recId,
-      decision,
-      reason,
-      actor: user?.name || 'Samira Haddad',
-    });
+    try {
+      reviewRecruitmentRequest({
+        id: recId,
+        decision,
+        reason,
+        actor: user || 'Samira Haddad',
+      });
 
-    showToast({
-      message:
-        decision === 'approve'
-          ? `Demande ${recId} approuvée et passée à l'étape Grille d'évaluation.`
-          : decision === 'return'
-            ? `Demande ${recId} retournée au Responsable pour précisions.`
-            : `Demande ${recId} refusée avec motif enregistré.`,
-      tone: decision === 'approve' ? 'success' : 'info',
-    });
+      showToast({
+        message:
+          decision === 'approve'
+            ? `Demande ${recId} approuvée et passée à l'étape Grille d'évaluation.`
+            : decision === 'return'
+              ? `Demande ${recId} retournée au Responsable pour précisions.`
+              : `Demande ${recId} refusée avec motif enregistré.`,
+        tone: decision === 'approve' ? 'success' : 'info',
+      });
+    } catch (err) {
+      showToast({
+        message: err?.message || 'Action impossible sur cette demande.',
+        tone: 'error',
+      });
+    }
   }
 
   return (
@@ -71,9 +79,9 @@ export default function DrhRequestsPage() {
             <p style={{ marginTop: 'var(--space-3)' }}>{rec.justification}</p>
 
             <div className="rc-row" style={{ marginTop: 'var(--space-3)' }}>
-              {rec.skills.map((s) => (
-                <span key={s.name} className="rc-pill">
-                  {s.name} · {s.level}
+              {(rec.skills || []).map((s, idx) => (
+                <span key={`${s.name || 'skill'}-${idx}`} className="rc-pill">
+                  {s.name || 'Compétence'} · {SKILL_TIER_KEYS[s.tier] || s.level || 'Non précisée'}
                 </span>
               ))}
             </div>

@@ -2,47 +2,90 @@ import { useState } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { Card } from '../../components/Card.jsx';
 import { Button } from '../../components/Button.jsx';
+import { EmptyState } from '../../components/EmptyState.jsx';
 import { FormField } from '../../components/FormField.jsx';
 import { useToast } from '../../components/useToast.js';
 import { useAuth } from '../../auth/useAuth.js';
+import { ROLES, SKILL_TIER_KEYS } from '../../config/workflow.js';
 import { scheduleInterview, useRecruitmentStore } from '../../services/recruitmentService.js';
 
 export default function InternePlansPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const { recruitments, candidates } = useRecruitmentStore();
+  const { recruitments, candidates, users } = useRecruitmentStore();
 
-  const [recruitmentId, setRecruitmentId] = useState('REC-2026-041');
+  const operationalEvaluators = users.filter(
+    (u) => u.role === ROLES.EVALUATEUR_OPERATIONNEL,
+  );
+  const operationalNames = operationalEvaluators.map((u) => u.name);
+
+  const [recruitmentId, setRecruitmentId] = useState(recruitments[0]?.id ?? 'REC-2026-041');
   const rec = recruitments.find((r) => r.id === recruitmentId) ?? recruitments[0];
   const recCandidates = candidates.filter(
     (c) => c.recruitmentId === rec?.id && c.stage !== 'rejected',
   );
 
-  const [candidateId, setCandidateId] = useState(recCandidates[0]?.id ?? 'cand-104');
+  const [candidateId, setCandidateId] = useState(recCandidates[0]?.id ?? '');
   const [interviewType, setInterviewType] = useState('Entretien technique & métier');
   const [date, setDate] = useState('2026-12-27');
   const [time, setTime] = useState('10:30');
   const [modality, setModality] = useState('Visioconférence (Teams)');
-  const [evaluators, setEvaluators] = useState(['Mehdi Toumi', 'Amel Khelifi']);
+  const [evaluators, setEvaluators] = useState(() =>
+    operationalNames.length > 0 ? [operationalNames[0]] : [],
+  );
+
+  if (!rec) {
+    return (
+      <div className="rc-page">
+        <EmptyState
+          title="Aucun recrutement disponible"
+          description="Aucun dossier actif ne nécessite de planification pour le moment."
+        />
+      </div>
+    );
+  }
 
   function handlePlan(e) {
     e.preventDefault();
-    if (!rec) return;
-    scheduleInterview({
-      recruitmentId: rec.id,
-      candidateId: candidateId || recCandidates[0]?.id,
-      type: interviewType,
-      date,
-      time,
-      modality,
-      evaluators,
-      assignedSkills: rec.skills.map((s) => s.name),
-      actor: user?.name || 'Amel Khelifi',
-    });
-    showToast({
-      message: `Entretien planifié le ${date} à ${time} avec affectation des compétences.`,
-      tone: 'success',
-    });
+    const validSelected = evaluators.filter((name) => operationalNames.includes(name));
+    if (validSelected.length === 0) {
+      showToast({
+        message: 'Sélectionnez au moins un évaluateur opérationnel habilité.',
+        tone: 'error',
+      });
+      return;
+    }
+    const targetCandidateId = candidateId || recCandidates[0]?.id;
+    if (!targetCandidateId) {
+      showToast({
+        message: 'Aucun candidat éligible pour ce recrutement.',
+        tone: 'error',
+      });
+      return;
+    }
+
+    try {
+      scheduleInterview({
+        recruitmentId: rec.id,
+        candidateId: targetCandidateId,
+        type: interviewType,
+        date,
+        time,
+        modality,
+        evaluators: validSelected,
+        assignedSkills: (rec.skills || []).map((s) => s.name),
+        actor: user || 'Amel Khelifi',
+      });
+      showToast({
+        message: `Entretien planifié le ${date} à ${time} avec ${validSelected.join(', ')}.`,
+        tone: 'success',
+      });
+    } catch (err) {
+      showToast({
+        message: err?.message || 'Impossible de planifier cet entretien.',
+        tone: 'error',
+      });
+    }
   }
 
   return (
@@ -51,7 +94,7 @@ export default function InternePlansPage() {
         <div>
           <h1>Plans d&apos;évaluation</h1>
           <p className="rc-page-header__subtitle">
-            Association des compétences à évaluer, choix du type d&apos;entretien et affectation des évaluateurs.
+            Association des compétences à évaluer, choix du type d&apos;entretien et affectation des évaluateurs opérationnels.
           </p>
         </div>
       </div>
@@ -64,13 +107,13 @@ export default function InternePlansPage() {
               <select
                 id="plan-rec"
                 className="rc-field__input"
-                value={recruitmentId}
+                value={rec.id}
                 onChange={(e) => {
                   setRecruitmentId(e.target.value);
                   const first = candidates.find(
                     (c) => c.recruitmentId === e.target.value && c.stage !== 'rejected',
                   );
-                  if (first) setCandidateId(first.id);
+                  setCandidateId(first?.id ?? '');
                 }}
               >
                 {recruitments.map((r) => (
@@ -85,14 +128,18 @@ export default function InternePlansPage() {
               <select
                 id="plan-cand"
                 className="rc-field__input"
-                value={candidateId}
+                value={candidateId || recCandidates[0]?.id || ''}
                 onChange={(e) => setCandidateId(e.target.value)}
               >
-                {recCandidates.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} (Adéquation {c.matchScore} %)
-                  </option>
-                ))}
+                {recCandidates.length === 0 ? (
+                  <option value="">Aucun candidat disponible</option>
+                ) : (
+                  recCandidates.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} (Adéquation {c.matchScore} %)
+                    </option>
+                  ))
+                )}
               </select>
             </FormField>
 
@@ -128,9 +175,9 @@ export default function InternePlansPage() {
             />
 
             <div className="rc-stack-sm">
-              <span className="rc-kpi__label">Évaluateurs affectés</span>
+              <span className="rc-kpi__label">Évaluateurs opérationnels affectés</span>
               <div className="rc-row">
-                {['Mehdi Toumi', 'Amel Khelifi'].map((name) => {
+                {operationalNames.map((name) => {
                   const active = evaluators.includes(name);
                   return (
                     <button
@@ -157,11 +204,11 @@ export default function InternePlansPage() {
         </Card>
 
         <Card>
-          <h2 style={{ marginBottom: 'var(--space-4)' }}>Compétences de la grille ({rec?.id})</h2>
+          <h2 style={{ marginBottom: 'var(--space-4)' }}>Compétences de la grille ({rec.id})</h2>
           <div className="rc-stack-sm">
-            {rec?.skills.map((s) => (
+            {(rec.skills || []).map((s, idx) => (
               <div
-                key={s.name}
+                key={`${s.name}-${idx}`}
                 className="rc-row-between"
                 style={{
                   padding: 'var(--space-3)',
@@ -171,7 +218,9 @@ export default function InternePlansPage() {
               >
                 <div>
                   <strong>{s.name}</strong>
-                  <div className="rc-muted">{s.level}</div>
+                  <div className="rc-muted">
+                    {SKILL_TIER_KEYS[s.tier] || s.level || 'Non précisée'}
+                  </div>
                 </div>
                 <span className="rc-pill">{s.weight} %</span>
               </div>

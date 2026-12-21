@@ -16,13 +16,15 @@ export function CirclesMark({
   className = '',
   decorative = true,
   label = 'Recrutia',
+  animated,
 }) {
   const clipId = useId();
   const width = Math.round(size * 1.65);
+  const shouldAnimate = animated ?? !decorative;
 
   return (
     <svg
-      className={className ? `rc-circles-mark ${className}` : 'rc-circles-mark'}
+      className={`rc-circles-mark ${shouldAnimate ? 'rc-circles-mark--animated' : ''} ${className}`.trim()}
       width={width}
       height={size}
       viewBox="0 0 165 100"
@@ -37,9 +39,10 @@ export function CirclesMark({
           <circle cx="50" cy="50" r="50" />
         </clipPath>
       </defs>
-      <circle cx="50" cy="50" r="50" fill="var(--lavender-400)" />
-      <circle cx="115" cy="50" r="50" fill="var(--orange-500)" />
+      <circle className="rc-circles-mark__left" cx="50" cy="50" r="50" fill="var(--lavender-400)" />
+      <circle className="rc-circles-mark__right" cx="115" cy="50" r="50" fill="var(--orange-500)" />
       <circle
+        className="rc-circles-mark__right"
         cx="115"
         cy="50"
         r="50"

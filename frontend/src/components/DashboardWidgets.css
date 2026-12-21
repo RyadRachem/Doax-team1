@@ -1,10 +1,14 @@
 /* Welcome banner */
 .rc-welcome {
-  background: linear-gradient(180deg, var(--surface) 0%, #faf9ff 100%);
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-welcome);
   border-left: 4px solid var(--purple-600);
 }
 
 .rc-welcome__body {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -26,7 +30,7 @@
   padding: 3px 10px;
   border-radius: 999px;
   background-color: var(--purple-100);
-  color: var(--purple-700);
+  color: var(--accent-text);
   font-size: 12px;
   font-weight: 700;
 }
@@ -35,7 +39,7 @@
   font-size: 24px;
   line-height: 32px;
   font-weight: 700;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-welcome__subtitle {
@@ -55,7 +59,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  border-top: 3px solid var(--navy-900);
+  border-top: 3px solid var(--accent-border);
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -91,13 +95,13 @@
   height: 34px;
   border-radius: var(--radius);
   background-color: var(--bg);
-  color: var(--navy-900);
+  color: var(--heading);
   flex-shrink: 0;
 }
 
 .rc-kpi-card__icon--purple {
   background-color: var(--purple-100);
-  color: var(--purple-700);
+  color: var(--accent-text);
 }
 
 .rc-kpi-card__icon--warning {
@@ -123,7 +127,7 @@
   font-size: 16px;
   line-height: 22px;
   font-weight: 700;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 /* Distribution bars */
@@ -215,7 +219,7 @@
 .rc-pending-item__title {
   font-size: var(--text-small-size);
   font-weight: 600;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-pending-item__meta {
@@ -229,7 +233,7 @@
   gap: 4px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--purple-700);
+  color: var(--accent-text);
   white-space: nowrap;
 }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -6,13 +6,15 @@ import {
   CheckCheck,
   ChevronRight,
   Search,
-  User,
-  LogOut,
-  ChevronDown,
   FileText,
   Compass,
+  Moon,
+  Sun,
+  Globe,
+  Check,
 } from 'lucide-react';
 import { useAuth } from '../auth/useAuth.js';
+import { useI18n } from '../i18n/index.jsx';
 import {
   getLandingPathForRole,
   getNavItemsForRole,
@@ -25,23 +27,30 @@ import {
   markNotificationAsRead,
 } from '../services/api.js';
 import { useRecruitmentStore } from '../services/recruitmentService.js';
-import { Avatar } from '../components/Avatar.jsx';
 import './Header.css';
 
 export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const { lang, setLang, t, tr } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
   const { recruitments } = useRecruitmentStore();
 
   const [notifications, setNotifications] = useState([]);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [isLangOpen, setIsLangOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [theme, setTheme] = useState(() => {
+    try {
+      return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
 
   const notifRef = useRef(null);
-  const userMenuRef = useRef(null);
+  const langRef = useRef(null);
   const searchRef = useRef(null);
 
   const roleMeta = getRoleMeta(user?.role);
@@ -49,10 +58,22 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
   const landingPath = getLandingPathForRole(user?.role);
   const title = pageTitleOverride || getPageTitleForPath(user?.role, location.pathname);
   const isDetailPage = location.pathname.startsWith('/recrutements/');
+  const isRequestsPage = location.pathname === '/mes-demandes';
   const activeNavItem = navItems.find((item) => item.path === location.pathname);
   const breadcrumbSection = isDetailPage
     ? 'Recrutements'
     : activeNavItem?.section || roleMeta?.label || 'Espace';
+
+  function handleToggleTheme() {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try {
+      window.localStorage.setItem('recrutia_theme', next);
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -65,14 +86,14 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
   }, []);
 
   useEffect(() => {
-    if (!isNotifOpen && !isUserMenuOpen && !isSearchOpen) return undefined;
+    if (!isNotifOpen && !isSearchOpen && !isLangOpen) return undefined;
 
     function handleClickOutside(event) {
       if (notifRef.current && !notifRef.current.contains(event.target)) {
         setIsNotifOpen(false);
       }
-      if (userMenuRef.current && !userMenuRef.current.contains(event.target)) {
-        setIsUserMenuOpen(false);
+      if (langRef.current && !langRef.current.contains(event.target)) {
+        setIsLangOpen(false);
       }
       if (searchRef.current && !searchRef.current.contains(event.target)) {
         setIsSearchOpen(false);
@@ -82,7 +103,7 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
     function handleEscape(event) {
       if (event.key === 'Escape') {
         setIsNotifOpen(false);
-        setIsUserMenuOpen(false);
+        setIsLangOpen(false);
         setIsSearchOpen(false);
       }
     }
@@ -93,19 +114,22 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleEscape);
     };
-  }, [isNotifOpen, isUserMenuOpen, isSearchOpen]);
+  }, [isNotifOpen, isSearchOpen, isLangOpen]);
 
-  const searchResults = useMemo(() => {
+  const searchResults = (() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
     const matchingRoutes = navItems
-      .filter((item) => item.label.toLowerCase().includes(q))
+      .filter((item) => {
+        const label = tr(item.label).toLowerCase();
+        return label.includes(q) || item.label.toLowerCase().includes(q);
+      })
       .slice(0, 3)
       .map((item) => ({
         id: `route-${item.path}`,
-        kind: 'Page',
-        title: item.label,
-        subtitle: item.section || roleMeta?.label,
+        kind: t('common.pageKind'),
+        title: tr(item.label),
+        subtitle: tr(item.section || roleMeta?.label),
         path: item.path,
       }));
     const matchingRecs = recruitments
@@ -118,19 +142,13 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
       .slice(0, 4)
       .map((r) => ({
         id: `rec-${r.id}`,
-        kind: 'Dossier',
+        kind: t('common.dossierKind'),
         title: `${r.id} — ${r.title}`,
-        subtitle: `Étape ${r.currentStep}/9 · ${r.currentActor}`,
+        subtitle: `${t('common.stepOf', { step: r.currentStep })} · ${tr(r.currentActor)}`,
         path: `/recrutements/${r.id}`,
       }));
     return [...matchingRecs, ...matchingRoutes];
-  }, [searchQuery, navItems, recruitments, roleMeta]);
-
-  async function handleHeaderLogout() {
-    setIsUserMenuOpen(false);
-    await logout();
-    navigate('/login', { replace: true });
-  }
+  })();
 
   function handleSelectSearchResult(path) {
     setIsSearchOpen(false);
@@ -164,30 +182,34 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
   return (
     <header className="rc-header">
       <div className="rc-header__left">
-        <nav aria-label="Fil d'Ariane" className="rc-header__breadcrumb">
-          <Link to={landingPath} className="rc-header__crumb-link">
-            Accueil
-          </Link>
-          <ChevronRight size={14} aria-hidden="true" />
-          {breadcrumbSection && breadcrumbSection !== title ? (
-            <>
-              <span className="rc-header__crumb-section">{breadcrumbSection}</span>
-              <ChevronRight size={14} aria-hidden="true" />
-            </>
-          ) : null}
-          <h1 className="rc-header__title">{title}</h1>
-        </nav>
+        {isRequestsPage ? (
+          <h1 className="rc-header__title rc-header__title--standalone">{tr(title)}</h1>
+        ) : (
+          <nav aria-label="Fil d'Ariane" className="rc-header__breadcrumb">
+            <Link to={landingPath} className="rc-header__crumb-link">
+              {t('common.home')}
+            </Link>
+            <ChevronRight size={14} aria-hidden="true" />
+            {breadcrumbSection && breadcrumbSection !== title ? (
+              <>
+                <span className="rc-header__crumb-section">{tr(breadcrumbSection)}</span>
+                <ChevronRight size={14} aria-hidden="true" />
+              </>
+            ) : null}
+            <h1 className="rc-header__title">{tr(title)}</h1>
+          </nav>
+        )}
       </div>
 
-      <div className="rc-header__actions">
+      <div className="rc-header__center">
         <div className="rc-header__search-wrap" ref={searchRef}>
           <form onSubmit={handleSearchSubmit} className="rc-header__search-form">
             <Search size={16} className="rc-header__search-icon" aria-hidden="true" />
             <input
               type="search"
               className="rc-header__search-input"
-              placeholder="Rechercher un dossier ou une page…"
-              aria-label="Rechercher un dossier ou une page"
+              placeholder={t('common.searchPlaceholder')}
+              aria-label={t('common.searchAria')}
               value={searchQuery}
               onFocus={() => setIsSearchOpen(true)}
               onChange={(e) => {
@@ -198,9 +220,9 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
           </form>
 
           {isSearchOpen && searchQuery.trim() ? (
-            <div className="rc-header__search-dropdown" role="listbox" aria-label="Résultats de recherche">
+            <div className="rc-header__search-dropdown" role="listbox" aria-label={t('common.searchResultsAria')}>
               {searchResults.length === 0 ? (
-                <p className="rc-header__search-empty">Aucun résultat pour « {searchQuery} ».</p>
+                <p className="rc-header__search-empty">{t('common.searchNoResults', { query: searchQuery })}</p>
               ) : (
                 searchResults.map((res) => (
                   <button
@@ -210,7 +232,7 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
                     onClick={() => handleSelectSearchResult(res.path)}
                   >
                     <span className="rc-header__search-item-icon" aria-hidden="true">
-                      {res.kind === 'Dossier' ? <FileText size={15} /> : <Compass size={15} />}
+                      {res.kind === t('common.dossierKind') ? <FileText size={15} /> : <Compass size={15} />}
                     </span>
                     <span className="rc-header__search-item-body">
                       <span className="rc-header__search-item-title">{res.title}</span>
@@ -223,7 +245,9 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
             </div>
           ) : null}
         </div>
+      </div>
 
+      <div className="rc-header__actions">
         {roleMeta?.hasAiPanel ? (
           <button
             type="button"
@@ -233,9 +257,68 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
             aria-controls="rc-ai-panel"
           >
             <Sparkles size={18} aria-hidden="true" />
-            <span className="rc-header__ai-label">Assistant IA</span>
+            <span className="rc-header__ai-label">{t('common.aiAssistant')}</span>
           </button>
         ) : null}
+
+        <div className="rc-header__lang-wrap" ref={langRef}>
+          <button
+            type="button"
+            className="rc-header__lang-btn"
+            onClick={() => setIsLangOpen((prev) => !prev)}
+            aria-expanded={isLangOpen}
+            aria-haspopup="menu"
+            aria-label={t('common.languageAria')}
+            title={t('common.language')}
+          >
+            <Globe size={16} aria-hidden="true" />
+            <span>{lang.toUpperCase()}</span>
+          </button>
+
+          {isLangOpen ? (
+            <div className="rc-header__lang-dropdown" role="menu" aria-label={t('common.language')}>
+              <button
+                type="button"
+                role="menuitem"
+                className={`rc-header__lang-option ${lang === 'fr' ? 'rc-header__lang-option--active' : ''}`.trim()}
+                onClick={() => {
+                  setLang('fr');
+                  setIsLangOpen(false);
+                }}
+              >
+                <span>🇫🇷 {t('common.french')}</span>
+                {lang === 'fr' ? <Check size={14} aria-hidden="true" /> : null}
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className={`rc-header__lang-option ${lang === 'en' ? 'rc-header__lang-option--active' : ''}`.trim()}
+                onClick={() => {
+                  setLang('en');
+                  setIsLangOpen(false);
+                }}
+              >
+                <span>🇬🇧 {t('common.english')}</span>
+                {lang === 'en' ? <Check size={14} aria-hidden="true" /> : null}
+              </button>
+            </div>
+          ) : null}
+        </div>
+
+        <button
+          type="button"
+          className="rc-header__bell-btn"
+          onClick={handleToggleTheme}
+          aria-pressed={theme === 'dark'}
+          aria-label={theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}
+          title={theme === 'dark' ? t('common.lightModeTitle') : t('common.darkModeTitle')}
+        >
+          {theme === 'dark' ? (
+            <Sun size={19} aria-hidden="true" />
+          ) : (
+            <Moon size={19} aria-hidden="true" />
+          )}
+        </button>
 
         <div className="rc-header__notif-wrap" ref={notifRef}>
           <button
@@ -246,11 +329,11 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
             aria-haspopup="true"
             aria-label={
               unreadCount > 0
-                ? `Notifications (${unreadCount} non lues)`
-                : 'Notifications'
+                ? t('common.notificationsUnread', { count: unreadCount })
+                : t('common.notifications')
             }
           >
-            <Bell size={20} aria-hidden="true" />
+            <Bell size={19} aria-hidden="true" />
             {unreadCount > 0 ? (
               <span className="rc-header__badge" aria-hidden="true">
                 {unreadCount}
@@ -262,10 +345,10 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
             <div
               className="rc-header__notif-dropdown"
               role="region"
-              aria-label="Liste des notifications"
+              aria-label={t('common.notifications')}
             >
               <div className="rc-header__notif-head">
-                <span className="rc-label">Notifications</span>
+                <span className="rc-label">{t('common.notifications')}</span>
                 {unreadCount > 0 ? (
                   <button
                     type="button"
@@ -273,13 +356,13 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
                     onClick={handleMarkAllRead}
                   >
                     <CheckCheck size={14} aria-hidden="true" />
-                    <span>Tout marquer comme lu</span>
+                    <span>{t('common.markAllRead')}</span>
                   </button>
                 ) : null}
               </div>
 
               {notifications.length === 0 ? (
-                <p className="rc-header__notif-empty">Aucune notification.</p>
+                <p className="rc-header__notif-empty">{t('common.noNotifications')}</p>
               ) : (
                 <ul className="rc-header__notif-list">
                   {notifications.map((notif) => (
@@ -304,54 +387,6 @@ export function Header({ isAiOpen, onToggleAi, pageTitleOverride }) {
                   ))}
                 </ul>
               )}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="rc-header__user-wrap" ref={userMenuRef}>
-          <button
-            type="button"
-            className="rc-header__user-btn"
-            onClick={() => setIsUserMenuOpen((prev) => !prev)}
-            aria-expanded={isUserMenuOpen}
-            aria-haspopup="menu"
-            aria-label="Menu utilisateur"
-          >
-            <Avatar initials={user?.initials} tone="navy" size="sm" />
-            <span className="rc-header__user-meta">
-              <span className="rc-header__user-name">{user?.firstName || user?.name}</span>
-              <span className="rc-header__user-role">{roleMeta?.label}</span>
-            </span>
-            <ChevronDown size={15} className="rc-header__user-chevron" aria-hidden="true" />
-          </button>
-
-          {isUserMenuOpen ? (
-            <div className="rc-header__user-dropdown" role="menu" aria-label="Menu du profil">
-              <div className="rc-header__user-summary">
-                <strong>{user?.name}</strong>
-                <span>{user?.email}</span>
-              </div>
-              <button
-                type="button"
-                role="menuitem"
-                className="rc-header__user-item"
-                onClick={() => {
-                  setIsUserMenuOpen(false);
-                  navigate('/profil');
-                }}
-              >
-                <User size={15} aria-hidden="true" />
-                <span>Mon profil</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="rc-header__user-item rc-header__user-item--logout"
-                onClick={handleHeaderLogout}
-              >
-                <LogOut size={15} aria-hidden="true" />
-                <span>Se déconnecter</span>
-              </button>
             </div>
           ) : null}
         </div>

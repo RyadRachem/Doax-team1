@@ -154,7 +154,7 @@
 .rc-progress__fill {
   display: block;
   height: 100%;
-  background: var(--navy-900);
+  background: var(--accent-border);
   border-radius: var(--radius-pill);
 }
 
@@ -233,7 +233,7 @@
 }
 
 .rc-list-item--accent {
-  border-left: 3px solid var(--navy-900);
+  border-left: 3px solid var(--accent-border);
 }
 
 .rc-list-item__head {
@@ -247,7 +247,7 @@
 .rc-list-item__title {
   font-size: var(--text-body-size);
   font-weight: 700;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-list-item__meta {
@@ -295,7 +295,7 @@
 .rc-card-title {
   font-size: var(--text-body-size);
   font-weight: 700;
-  color: var(--navy-900);
+  color: var(--heading);
   margin-bottom: var(--space-1);
 }
 
@@ -316,7 +316,7 @@
 .rc-section__title {
   font-size: var(--text-body-size);
   font-weight: 700;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-tag-list {
@@ -336,7 +336,7 @@
 .rc-history__title {
   font-size: var(--text-label-size);
   font-weight: 700;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-history__list {
@@ -400,7 +400,7 @@
 }
 
 .rc-history__to {
-  color: var(--navy-900);
+  color: var(--heading);
   font-weight: 600;
 }
 
@@ -408,7 +408,7 @@
 
 .rc-score {
   font-weight: 700;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-score--big {
@@ -434,7 +434,7 @@
 
 .rc-skill-row__name {
   font-weight: 600;
-  color: var(--navy-900);
+  color: var(--heading);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
@@ -459,8 +459,8 @@
 
 .rc-num-input:focus {
   outline: none;
-  border-color: var(--navy-900);
-  box-shadow: 0 0 0 3px rgba(15, 11, 58, 0.12);
+  border-color: var(--focus-color);
+  box-shadow: var(--focus-ring);
 }
 
 .rc-dl-inline {
@@ -526,14 +526,14 @@
   background: var(--surface);
   font-size: var(--text-small-size);
   font-weight: 600;
-  color: var(--navy-900);
+  color: var(--heading);
   text-align: left;
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .rc-demo-chip:hover {
   background: var(--lavender-100);
-  border-color: var(--navy-900);
+  border-color: var(--accent-border);
 }
 
 .rc-demo-chip span {

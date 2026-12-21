@@ -22,7 +22,7 @@
   font-size: var(--text-h2-size);
   line-height: var(--text-h2-lh);
   font-weight: var(--text-h2-weight);
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-empty__desc {

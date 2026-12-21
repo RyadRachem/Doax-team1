@@ -33,5 +33,5 @@
 
 .rc-avatar--lavender {
   background-color: var(--lavender-100);
-  color: var(--navy-900);
+  color: var(--heading);
 }

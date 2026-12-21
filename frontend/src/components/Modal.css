@@ -71,7 +71,7 @@
   font-size: var(--text-h2-size);
   line-height: var(--text-h2-lh);
   font-weight: 700;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-modal__subtitle {
@@ -88,7 +88,7 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius);
-  color: var(--navy-900);
+  color: var(--heading);
   flex-shrink: 0;
   transition: background-color var(--transition-fast);
 }

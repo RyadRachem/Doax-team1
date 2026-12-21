@@ -11,7 +11,7 @@
   font-size: var(--text-label-size);
   line-height: var(--text-label-lh);
   font-weight: var(--text-label-weight);
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-field__required {
@@ -46,7 +46,7 @@
 }
 
 .rc-field__input:focus {
-  border-color: var(--navy-900);
+  border-color: var(--focus-color);
 }
 
 .rc-field__input--with-end {

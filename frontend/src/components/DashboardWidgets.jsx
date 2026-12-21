@@ -3,6 +3,8 @@ import { ArrowRight, Clock, Sparkles } from 'lucide-react';
 import { Card } from './Card.jsx';
 import { EmptyState } from './EmptyState.jsx';
 import { Skeleton } from './Skeleton.jsx';
+import { Reveal, TypewriterText } from './Motion.jsx';
+import { useI18n } from '../i18n/index.jsx';
 import './DashboardWidgets.css';
 
 export function DashboardWelcome({
@@ -11,22 +13,31 @@ export function DashboardWelcome({
   subtitle,
   actions,
 }) {
+  const { t, tr } = useI18n();
   return (
-    <Card className="rc-welcome">
-      <div className="rc-welcome__body">
-        <div className="rc-welcome__meta">
-          <span className="rc-welcome__role-pill">
-            <Sparkles size={13} aria-hidden="true" />
-            <span>{roleLabel}</span>
-          </span>
-          <h2 className="rc-welcome__title">
-            Bonjour{firstName ? `, ${firstName}` : ''}
-          </h2>
-          <p className="rc-welcome__subtitle">{subtitle}</p>
+    <Reveal>
+      <Card className="rc-welcome">
+        <div className="rc-welcome__body">
+          <div className="rc-welcome__meta">
+            <span className="rc-welcome__role-pill">
+              <Sparkles size={13} aria-hidden="true" />
+              <span>{tr(roleLabel)}</span>
+            </span>
+            <h2 className="rc-welcome__title">
+              {firstName ? t('dashboard.helloName', { name: firstName }) : t('dashboard.hello')}
+            </h2>
+            <p className="rc-welcome__subtitle">
+              <TypewriterText
+                text={subtitle}
+                speed={30}
+                hideCursorOnDone={false}
+              />
+            </p>
+          </div>
+          {actions ? <div className="rc-welcome__actions">{actions}</div> : null}
         </div>
-        {actions ? <div className="rc-welcome__actions">{actions}</div> : null}
-      </div>
-    </Card>
+      </Card>
+    </Reveal>
   );
 }
 
@@ -59,6 +70,7 @@ export function PipelineDistributionCard({
   segments = [],
   total = 0,
 }) {
+  const { t } = useI18n();
   return (
     <Card>
       <div className="rc-widget-head">
@@ -66,13 +78,13 @@ export function PipelineDistributionCard({
           <h3>{title}</h3>
           {subtitle ? <p className="rc-muted">{subtitle}</p> : null}
         </div>
-        <span className="rc-pill">{total} total</span>
+        <span className="rc-pill">{t('common.total', { count: total })}</span>
       </div>
 
       {segments.length === 0 || total === 0 ? (
         <EmptyState
-          title="Aucune donnée disponible"
-          description="Les indicateurs apparaîtront dès qu'un dossier sera actif."
+          title={t('common.noData')}
+          description={t('common.noDataHint')}
           markSize={32}
         />
       ) : (
@@ -103,22 +115,23 @@ export function PipelineDistributionCard({
 }
 
 export function PendingActionsCard({
-  title = 'Actions en attente',
+  title,
   items = [],
-  emptyTitle = 'Aucune action urgente',
-  emptyDescription = 'Tous vos dossiers prioritaires sont à jour.',
+  emptyTitle,
+  emptyDescription,
 }) {
+  const { t } = useI18n();
   return (
     <Card>
       <div className="rc-widget-head">
-        <h3>{title}</h3>
+        <h3>{title || t('dashboard.priorityActions')}</h3>
         <span className="rc-pill">{items.length}</span>
       </div>
 
       {items.length === 0 ? (
         <EmptyState
-          title={emptyTitle}
-          description={emptyDescription}
+          title={emptyTitle || t('common.noUrgentActions')}
+          description={emptyDescription || t('common.noUrgentActionsHint')}
           markSize={32}
         />
       ) : (
@@ -131,7 +144,7 @@ export function PendingActionsCard({
               </div>
               {item.to ? (
                 <Link to={item.to} className="rc-pending-item__link">
-                  <span>{item.actionLabel || 'Traiter'}</span>
+                  <span>{item.actionLabel || t('common.treat')}</span>
                   <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               ) : null}
@@ -144,23 +157,24 @@ export function PendingActionsCard({
 }
 
 export function ActivityFeedCard({
-  title = 'Activité récente',
+  title,
   events = [],
   limit = 5,
 }) {
+  const { t } = useI18n();
   const visibleEvents = events.slice(0, limit);
 
   return (
     <Card>
       <div className="rc-widget-head">
-        <h3>{title}</h3>
-        <span className="rc-muted">{visibleEvents.length} dernières</span>
+        <h3>{title || t('dashboard.recentActivity')}</h3>
+        <span className="rc-muted">{t('common.latestCount', { count: visibleEvents.length })}</span>
       </div>
 
       {visibleEvents.length === 0 ? (
         <EmptyState
-          title="Aucune activité récente"
-          description="L'historique des actions apparaîtra ici."
+          title={t('common.noRecentActivity')}
+          description={t('common.noRecentActivityHint')}
           markSize={32}
         />
       ) : (

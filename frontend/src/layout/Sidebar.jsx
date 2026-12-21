@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { ChevronUp, LogOut, User, RefreshCw, X, Check, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '../auth/useAuth.js';
+import { useI18n } from '../i18n/index.jsx';
 import {
   ROLE_CONFIG,
   getLandingPathForRole,
@@ -20,6 +21,7 @@ const DEMO_USERS = getDemoUsers();
 
 export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, onCloseMobile }) {
   const { user, logout, switchDemoRole } = useAuth();
+  const { t, tr } = useI18n();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -105,13 +107,13 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
         />
       ) : null}
 
-      <aside
-        className={`rc-sidebar rc-on-navy ${isCollapsed ? 'rc-sidebar--collapsed' : ''} ${
-          isMobileOpen ? 'rc-sidebar--mobile-open' : ''
-        }`.trim()}
-        data-surface="navy"
-        aria-label="Navigation principale"
-      >
+        <aside
+          className={`rc-sidebar rc-on-navy ${isCollapsed ? 'rc-sidebar--collapsed' : ''} ${
+            isMobileOpen ? 'rc-sidebar--mobile-open' : ''
+          }`.trim()}
+          data-surface="navy"
+          aria-label={t('nav.mainNavigation')}
+        >
         <div className="rc-sidebar__top">
           <div className="rc-sidebar__brand">
             <CirclesMark size={28} decorative={false} label="Recrutia" />
@@ -123,8 +125,8 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
               type="button"
               className="rc-sidebar__collapse-btn"
               onClick={onToggleCollapse}
-              aria-label={isCollapsed ? 'Déplier la barre latérale' : 'Réduire la barre latérale'}
-              title={isCollapsed ? 'Déplier le menu' : 'Réduire le menu'}
+              aria-label={isCollapsed ? t('nav.expandSidebar') : t('nav.collapseSidebar')}
+              title={isCollapsed ? t('nav.expandMenu') : t('nav.collapseMenu')}
             >
               {isCollapsed ? (
                 <PanelLeftOpen size={18} aria-hidden="true" />
@@ -138,7 +140,7 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
             type="button"
             className="rc-sidebar__mobile-close"
             onClick={onCloseMobile}
-            aria-label="Fermer le menu"
+            aria-label={t('nav.closeMenu')}
           >
             <X size={20} aria-hidden="true" />
           </button>
@@ -147,24 +149,25 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
         <nav className="rc-sidebar__nav">
           {navSections.map((group) => (
             <div key={group.title} className="rc-sidebar__section">
-              <div className="rc-sidebar__section-title">{group.title}</div>
+              <div className="rc-sidebar__section-title">{tr(group.title)}</div>
               <ul className="rc-sidebar__list">
                 {group.items.map((item) => {
                   const Icon = item.icon;
+                  const label = tr(item.label);
                   return (
                     <li key={item.path} className="rc-sidebar__item">
                       <NavLink
                         to={item.path}
                         onClick={onCloseMobile}
-                        title={item.label}
+                        title={label}
                         className={({ isActive }) =>
                           `rc-sidebar__link ${isActive ? 'rc-sidebar__link--active' : ''}`.trim()
                         }
                       >
                         <Icon size={20} strokeWidth={2} className="rc-sidebar__icon" aria-hidden="true" />
-                        <span className="rc-sidebar__label">{item.label}</span>
+                        <span className="rc-sidebar__label">{label}</span>
                         <span className="rc-sidebar__tooltip" role="tooltip">
-                          {item.label}
+                          {label}
                         </span>
                       </NavLink>
                     </li>
@@ -185,7 +188,7 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
                 onClick={handleOpenProfile}
               >
                 <User size={16} aria-hidden="true" />
-                <span>Profil</span>
+                <span>{t('common.profile')}</span>
               </button>
 
               {IS_DEMO_MODE ? (
@@ -198,13 +201,13 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
                     onClick={() => setIsRolePickerOpen((prev) => !prev)}
                   >
                     <RefreshCw size={16} aria-hidden="true" />
-                    <span>Changer de rôle (démo)</span>
+                    <span>{t('common.switchRole')}</span>
                   </button>
 
                   {isRolePickerOpen ? (
                     <div className="rc-sidebar__role-list">
                       {DEMO_USERS.map((demoUser) => {
-                        const demoRoleLabel = ROLE_CONFIG[demoUser.role]?.label ?? demoUser.role;
+                        const demoRoleLabel = tr(ROLE_CONFIG[demoUser.role]?.label ?? demoUser.role);
                         const isCurrent = demoUser.role === user?.role;
                         return (
                           <button
@@ -235,7 +238,7 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
                 onClick={handleLogout}
               >
                 <LogOut size={16} aria-hidden="true" />
-                <span>Déconnexion</span>
+                <span>{t('common.logout')}</span>
               </button>
             </div>
           ) : null}
@@ -246,12 +249,12 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
             onClick={() => setIsMenuOpen((prev) => !prev)}
             aria-expanded={isMenuOpen}
             aria-haspopup="menu"
-            title={`${user?.name ?? ''} — ${roleMeta?.label ?? ''}`}
+            title={`${user?.name ?? ''} — ${tr(roleMeta?.label ?? '')}`}
           >
             <Avatar initials={user?.initials} tone="cream" size="md" />
             <span className="rc-sidebar__account-info">
               <span className="rc-sidebar__account-name">{user?.name}</span>
-              <span className="rc-sidebar__account-role">{roleMeta?.label}</span>
+              <span className="rc-sidebar__account-role">{tr(roleMeta?.label)}</span>
             </span>
             <ChevronUp
               size={18}

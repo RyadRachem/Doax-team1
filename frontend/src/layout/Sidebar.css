@@ -1,18 +1,16 @@
 .rc-sidebar {
   width: var(--sidebar-width);
-  margin: var(--space-4) 0 var(--space-4) var(--space-4);
-  height: calc(100dvh - var(--space-8));
+  height: 100dvh;
   position: sticky;
-  top: var(--space-4);
-  background-color: var(--navy-900);
+  top: 0;
+  background: linear-gradient(180deg, #1E0F5C 0%, var(--navy-900) 100%);
   color: var(--text-on-navy);
-  border-radius: var(--radius);
-  padding: var(--space-4);
+  padding: var(--space-5) var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   flex-shrink: 0;
-  box-shadow: var(--shadow-md);
+  box-shadow: 2px 0 16px rgba(15, 11, 58, 0.14);
   transition: width var(--transition-fast);
   z-index: 200;
 }
@@ -21,7 +19,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2) var(--space-2) 0;
+  padding: 0 var(--space-2);
+  position: relative;
 }
 
 .rc-sidebar__brand {
@@ -35,24 +34,34 @@
   font-size: 20px;
   line-height: 28px;
   font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--text-on-navy);
   white-space: nowrap;
 }
 
 .rc-sidebar__collapse-btn {
+  position: absolute;
+  top: 50%;
+  right: -30px;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius);
-  color: var(--text-on-navy-muted);
-  transition: background-color var(--transition-fast), color var(--transition-fast);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: var(--surface);
+  color: var(--heading);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  z-index: 220;
+  transition: transform var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .rc-sidebar__collapse-btn:hover {
-  background-color: var(--navy-800);
-  color: var(--white);
+  background-color: var(--purple-100);
+  color: var(--accent-text);
+  border-color: var(--purple-200);
 }
 
 .rc-sidebar__mobile-close {
@@ -109,26 +118,29 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: var(--nav-item-height);
+  min-height: 42px;
   padding: 0 var(--space-3);
-  border-radius: var(--radius);
-  font-size: var(--text-nav-size);
-  line-height: var(--text-nav-lh);
-  font-weight: var(--text-nav-weight);
-  color: var(--text-on-navy);
-  transition: background-color var(--transition-fast);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.82);
+  border: 1px solid transparent;
+  transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .rc-sidebar__link:hover {
-  background-color: var(--navy-800);
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--white);
 }
 
 .rc-sidebar__link--active,
 .rc-sidebar__link--active:hover {
-  background-color: var(--purple-600);
+  background-color: rgba(124, 58, 237, 0.42);
+  border-color: rgba(167, 139, 250, 0.35);
   color: var(--white);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--purple-200);
+  box-shadow: 0 2px 8px rgba(15, 11, 58, 0.25);
 }
 
 .rc-sidebar__icon {
@@ -234,7 +246,7 @@
   font-size: var(--text-small-size);
   line-height: var(--text-small-lh);
   font-weight: 500;
-  color: var(--navy-900);
+  color: var(--heading);
   text-align: left;
 }
 
@@ -276,7 +288,7 @@
   text-align: left;
   font-size: 12px;
   line-height: 16px;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-sidebar__role-option:hover {
@@ -305,15 +317,17 @@
 @media (min-width: 1024px) {
   .rc-sidebar--collapsed {
     width: var(--sidebar-collapsed-width);
-    padding: var(--space-3);
+    padding: var(--space-5) var(--space-2);
     align-items: center;
   }
 
   .rc-sidebar--collapsed .rc-sidebar__top {
-    padding: var(--space-1) 0 0;
-    flex-direction: column;
-    gap: var(--space-2);
+    padding: 0;
     justify-content: center;
+  }
+
+  .rc-sidebar--collapsed .rc-sidebar__collapse-btn {
+    right: -22px;
   }
 
   .rc-sidebar--collapsed .rc-sidebar__wordmark,

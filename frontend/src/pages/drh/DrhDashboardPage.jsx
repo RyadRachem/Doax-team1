@@ -11,6 +11,7 @@ import {
   PendingActionsCard,
   PipelineDistributionCard,
 } from '../../components/DashboardWidgets.jsx';
+import { daysBetween } from '../../config/workflow.js';
 import { useAuth } from '../../auth/useAuth.js';
 import { useRecruitmentStore } from '../../services/recruitmentService.js';
 
@@ -20,24 +21,32 @@ export default function DrhDashboardPage() {
   const { recruitments, auditHistory } = useRecruitmentStore();
 
   const pendingRequests = recruitments.filter((r) => r.currentStep === 2 && r.status === 'waiting');
-  const pendingOffers = recruitments.filter((r) => r.offer?.status === 'waiting');
-  const pendingDecisions = recruitments.filter(
-    (r) => r.currentStep === 9 && !r.finalDecision.chosenCandidateId,
+  const pendingOffers = recruitments.filter(
+    (r) => r.posting?.status === 'waiting' || r.strategy?.status === 'waiting',
   );
-  const maxDays = Math.max(0, ...recruitments.map((r) => r.daysPending || 0));
+  const pendingDecisions = recruitments.filter(
+    (r) => r.currentStep === 9 && !r.finalDecision?.chosenCandidateId,
+  );
+  const maxDays = Math.max(
+    0,
+    ...recruitments.map((r) => (r.pendingSince ? daysBetween(r.pendingSince) : r.daysPending || 0)),
+  );
 
   const pendingActions = [
-    ...pendingRequests.map((r) => ({
-      id: `req-${r.id}`,
-      title: `${r.id} · ${r.title}`,
-      meta: `Demande de ${r.requestedBy} · En attente depuis ${r.daysPending} j`,
-      to: '/demandes',
-      actionLabel: 'Examiner',
-    })),
+    ...pendingRequests.map((r) => {
+      const days = r.pendingSince ? daysBetween(r.pendingSince) : r.daysPending || 0;
+      return {
+        id: `req-${r.id}`,
+        title: `${r.id} · ${r.title}`,
+        meta: `Demande de ${r.requestedBy} · En attente depuis ${days} j`,
+        to: '/demandes',
+        actionLabel: 'Examiner',
+      };
+    }),
     ...pendingOffers.map((r) => ({
       id: `off-${r.id}`,
-      title: `${r.id} · Validation d'offre`,
-      meta: 'Étape 4 — Stratégie & canaux de diffusion',
+      title: `${r.id} · ${r.posting?.status === 'waiting' ? "Validation d'offre" : 'Validation de stratégie'}`,
+      meta: r.posting?.status === 'waiting' ? 'Étape 3 — Annonce de recrutement' : 'Étape 4 — Stratégie & canaux de diffusion',
       to: '/offres-et-strategies',
       actionLabel: 'Approuver',
     })),
@@ -149,7 +158,7 @@ export default function DrhDashboardPage() {
                         <td>
                           <span className="rc-pill">
                             <Clock size={13} aria-hidden="true" />
-                            {rec.daysPending} jour(s)
+                            {rec.pendingSince ? daysBetween(rec.pendingSince) : rec.daysPending || 0} jour(s)
                           </span>
                         </td>
                         <td><StatusBadge status={rec.status} /></td>

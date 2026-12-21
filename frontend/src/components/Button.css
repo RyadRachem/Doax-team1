@@ -42,7 +42,7 @@
 .rc-btn--secondary {
   background-color: var(--surface);
   border-color: var(--border);
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-btn--secondary:hover:not(:disabled) {
@@ -61,7 +61,7 @@
 
 .rc-btn--ghost {
   background-color: transparent;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-btn--ghost:hover:not(:disabled) {
@@ -75,7 +75,7 @@
 }
 
 .rc-btn--danger:hover:not(:disabled) {
-  background-color: #fecaca;
+  background-color: var(--danger-hover-bg);
 }
 
 .rc-btn:disabled {
@@ -89,7 +89,7 @@
   border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
-  animation: rc-spin 0.7s linear infinite;
+  animation: rc-spin var(--motion-spin, 850ms) linear infinite;
 }
 
 @keyframes rc-spin {

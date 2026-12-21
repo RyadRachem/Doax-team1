@@ -50,7 +50,7 @@
   font-size: var(--text-label-size);
   line-height: 17px;
   font-weight: 600;
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-tracker__actor {
@@ -75,8 +75,8 @@
 
 .rc-tracker__step--current {
   background: var(--lavender-100);
-  border-color: var(--navy-900);
-  box-shadow: inset 0 0 0 1px var(--navy-900);
+  border-color: var(--accent-border);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
 }
 
 .rc-tracker__step--current .rc-tracker__marker {
@@ -85,7 +85,7 @@
 }
 
 .rc-tracker__step--current .rc-tracker__num {
-  color: var(--navy-900);
+  color: var(--heading);
 }
 
 .rc-tracker__step--returned {

@@ -11,6 +11,7 @@ import {
   Undo2,
   XCircle,
 } from 'lucide-react';
+import { useI18n } from '../i18n/index.jsx';
 import './StatusBadge.css';
 
 /**
@@ -39,10 +40,11 @@ void BADGE_STATUS_KEYS;
  * @param {{ status?: string, tone?: string, label?: string, size?: 'sm'|'md', icon?: Function, className?: string }} props
  */
 export function StatusBadge({ status, tone, label, size = 'md', icon, className = '' }) {
+  const { t, tr } = useI18n();
   const key = tone || status || 'progress';
   const meta = STATUS_META[key] ?? STATUS_META.neutral;
   const Icon = icon || meta.icon;
-  const text = label || meta.defaultLabel;
+  const text = label ? tr(label) : t(`status.${STATUS_META[key] ? key : 'neutral'}`);
 
   return (
     <span

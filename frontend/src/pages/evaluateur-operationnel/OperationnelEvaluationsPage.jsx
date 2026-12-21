@@ -1,63 +1,105 @@
 import { useState } from 'react';
-import { Lock, Save, Send, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Lock, Save, Send } from 'lucide-react';
 import { Card } from '../../components/Card.jsx';
 import { Button } from '../../components/Button.jsx';
+import { EmptyState } from '../../components/EmptyState.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
 import { useToast } from '../../components/useToast.js';
 import { useAuth } from '../../auth/useAuth.js';
+import { ROLES } from '../../config/workflow.js';
 import { saveEvaluationSheet, useRecruitmentStore } from '../../services/recruitmentService.js';
 
 export default function OperationnelEvaluationsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const { evaluations } = useRecruitmentStore();
-  const [selectedId, setSelectedId] = useState(evaluations[0]?.id ?? '');
+  const [selectedId, setSelectedId] = useState('');
   const [drafts, setDrafts] = useState({});
 
-  const activeEval = evaluations.find((e) => e.id === selectedId) ?? evaluations[0];
+  const isAuthorizedRole = user?.role === ROLES.EVALUATEUR_OPERATIONNEL;
+  const myEvaluations = isAuthorizedRole
+    ? evaluations.filter((e) => e.evaluatorName === user?.name)
+    : [];
+
+  if (!isAuthorizedRole) {
+    return (
+      <div className="rc-page">
+        <EmptyState
+          title="Accès non autorisé"
+          description="Seul un évaluateur opérationnel habilité peut consulter et remplir ses fiches d'évaluation."
+        />
+      </div>
+    );
+  }
+
+  const activeEval =
+    myEvaluations.find((e) => e.id === selectedId) ?? myEvaluations[0] ?? null;
 
   if (!activeEval) {
-    return null;
+    return (
+      <div className="rc-page">
+        <EmptyState
+          title="Aucune fiche assignée"
+          description="Vous n'avez aucune fiche d'évaluation assignée pour le moment."
+        />
+      </div>
+    );
   }
 
   const currentData = drafts[activeEval.id] ?? {
-    criteria: activeEval.criteria.map((c) => ({ ...c })),
+    criteria: (activeEval.criteria || []).map((c) => ({ ...c })),
     globalComment: activeEval.globalComment || '',
+    recommendation: activeEval.recommendation || 'favorable',
   };
 
   function updateCriterion(index, field, value) {
-    if (activeEval.locked) return;
+    if (activeEval.locked || activeEval.evaluatorName !== user?.name) return;
     const nextCriteria = currentData.criteria.map((item, idx) =>
       idx === index ? { ...item, [field]: value } : item,
     );
-    const nextState = { ...currentData, criteria: nextCriteria };
-    setDrafts((prev) => ({ ...prev, [activeEval.id]: nextState }));
-
-    // Sauvegarde automatique silencieuse en brouillon
-    saveEvaluationSheet({
-      evaluationId: activeEval.id,
-      criteria: nextCriteria,
-      globalComment: nextState.globalComment,
-      submit: false,
-      actor: user?.name,
-    });
+    setDrafts((prev) => ({
+      ...prev,
+      [activeEval.id]: { ...currentData, criteria: nextCriteria },
+    }));
   }
 
   function handleSaveDraft() {
-    saveEvaluationSheet({
-      evaluationId: activeEval.id,
-      criteria: currentData.criteria,
-      globalComment: currentData.globalComment,
-      submit: false,
-      actor: user?.name,
-    });
-    showToast({
-      message: `Brouillon enregistré pour ${activeEval.candidateName}.`,
-      tone: 'info',
-    });
+    if (activeEval.evaluatorName !== user?.name) {
+      showToast({
+        message: 'Action refusée : cette fiche est assignée à un autre évaluateur.',
+        tone: 'error',
+      });
+      return;
+    }
+    try {
+      saveEvaluationSheet({
+        evaluationId: activeEval.id,
+        criteria: currentData.criteria,
+        globalComment: currentData.globalComment,
+        recommendation: currentData.recommendation,
+        submit: false,
+        actor: user,
+      });
+      showToast({
+        message: `Brouillon enregistré pour ${activeEval.candidateName}.`,
+        tone: 'info',
+      });
+    } catch (err) {
+      showToast({
+        message: err?.message || 'Impossible de sauvegarder le brouillon.',
+        tone: 'error',
+      });
+    }
   }
 
   function handleSubmitEvaluation() {
+    if (activeEval.evaluatorName !== user?.name) {
+      showToast({
+        message: 'Action refusée : cette fiche est assignée à un autre évaluateur.',
+        tone: 'error',
+      });
+      return;
+    }
     const missingScore = currentData.criteria.some(
       (c) => c.score === null || c.score === '' || Number.isNaN(Number(c.score)),
     );
@@ -71,17 +113,25 @@ export default function OperationnelEvaluationsPage() {
       return;
     }
 
-    saveEvaluationSheet({
-      evaluationId: activeEval.id,
-      criteria: currentData.criteria,
-      globalComment: currentData.globalComment,
-      submit: true,
-      actor: user?.name,
-    });
-    showToast({
-      message: `Fiche soumise et verrouillée pour ${activeEval.candidateName}.`,
-      tone: 'success',
-    });
+    try {
+      saveEvaluationSheet({
+        evaluationId: activeEval.id,
+        criteria: currentData.criteria,
+        globalComment: currentData.globalComment,
+        recommendation: currentData.recommendation,
+        submit: true,
+        actor: user,
+      });
+      showToast({
+        message: `Fiche soumise et verrouillée pour ${activeEval.candidateName}.`,
+        tone: 'success',
+      });
+    } catch (err) {
+      showToast({
+        message: err?.message || 'Impossible de soumettre la fiche.',
+        tone: 'error',
+      });
+    }
   }
 
   const weightedAverage = (() => {
@@ -100,13 +150,13 @@ export default function OperationnelEvaluationsPage() {
         <div>
           <h1>Fiches d&apos;évaluation</h1>
           <p className="rc-page-header__subtitle">
-            Notes par critère pondéré, observations obligatoires, sauvegarde auto et verrouillage après soumission.
+            Fiches assignées à {user?.name} : notes par critère pondéré, observations obligatoires et verrouillage après soumission.
           </p>
         </div>
       </div>
 
       <div className="rc-tabs" role="tablist" aria-label="Sélection de fiche d'évaluation">
-        {evaluations.map((ev) => (
+        {myEvaluations.map((ev) => (
           <button
             key={ev.id}
             type="button"
@@ -137,7 +187,7 @@ export default function OperationnelEvaluationsPage() {
                   activeEval.locked
                     ? 'Soumise & verrouillée'
                     : activeEval.status === 'draft'
-                      ? 'Brouillon auto-sauvegardé'
+                      ? 'Brouillon sauvegardé'
                       : 'À compléter'
                 }
               />
@@ -228,6 +278,25 @@ export default function OperationnelEvaluationsPage() {
           ))}
 
           <label className="rc-stack-sm">
+            <span className="rc-kpi__label">Recommandation :</span>
+            <select
+              className="rc-select-inline"
+              disabled={activeEval.locked}
+              value={currentData.recommendation}
+              onChange={(e) =>
+                setDrafts((prev) => ({
+                  ...prev,
+                  [activeEval.id]: { ...currentData, recommendation: e.target.value },
+                }))
+              }
+            >
+              <option value="favorable">Favorable</option>
+              <option value="reservations">Avec réserves</option>
+              <option value="unfavorable">Défavorable</option>
+            </select>
+          </label>
+
+          <label className="rc-stack-sm">
             <span className="rc-kpi__label">Avis global de l&apos;évaluateur :</span>
             <textarea
               className="rc-textarea"
@@ -235,8 +304,10 @@ export default function OperationnelEvaluationsPage() {
               placeholder="Synthèse générale, points forts et points de vigilance..."
               value={currentData.globalComment}
               onChange={(e) => {
-                const nextState = { ...currentData, globalComment: e.target.value };
-                setDrafts((prev) => ({ ...prev, [activeEval.id]: nextState }));
+                setDrafts((prev) => ({
+                  ...prev,
+                  [activeEval.id]: { ...currentData, globalComment: e.target.value },
+                }));
               }}
             />
           </label>

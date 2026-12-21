@@ -19,14 +19,14 @@ from app.main import create_app
 from app.orchestration.engine import RunContext
 from app.tools.backend_client import MockBackendClient
 from tests.actions.test_agent import ScriptedModel
-from tests.conftest import FakeLLM
+from tests.conftest import FakeLLM, auth
 from tests.orchestration.test_schedule_shortlist import FakeWriter
 
 TODAY = date(2026, 12, 21)
-EVALUATOR = {"X-User-Id": "eval-1", "X-User-Role": "internal_evaluator"}
-ASSESSOR_LOTFI = {"X-User-Id": "asr-lotfi", "X-User-Role": "assessor"}
-ASSESSOR_AMEL = {"X-User-Id": "asr-amel", "X-User-Role": "assessor"}
-ASSESSOR_MEHDI = {"X-User-Id": "asr-mehdi", "X-User-Role": "assessor"}
+EVALUATOR = auth("eval-1", "internal_evaluator")
+ASSESSOR_LOTFI = auth("asr-lotfi", "assessor")
+ASSESSOR_AMEL = auth("asr-amel", "assessor")
+ASSESSOR_MEHDI = auth("asr-mehdi", "assessor")
 
 
 def act(name, args=None, n=0):
@@ -208,8 +208,8 @@ def test_assessor_asks_the_chat_for_their_questions(make):
 
 def test_who_can_start_the_orchestrator(make):
     client, _, _ = make()
-    for headers in (ASSESSOR_LOTFI, {"X-User-Id": "mgr-1", "X-User-Role": "manager"}):
+    for headers in (ASSESSOR_LOTFI, auth("mgr-1", "manager")):
         assert client.post("/orchestrations", headers=headers, json={"recruitment": "backend"}).status_code == 403
-    other = {"X-User-Id": "rec-2", "X-User-Role": "recruiter"}
+    other = auth("rec-2", "recruiter")
     assert client.post("/orchestrations", headers=other, json={"recruitment": "backend"}).json()["status"] \
         == "not_found"

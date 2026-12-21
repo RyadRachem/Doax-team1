@@ -11,13 +11,13 @@ from app.database.connection import init_db
 from app.main import create_app
 from app.tools import mock_data
 from app.tools.backend_client import MockBackendClient
-from tests.conftest import FakeLLM
+from tests.conftest import FakeLLM, auth
 
 TODAY = date(2026, 12, 21)
 TUESDAY = (mock_data.next_monday(TODAY) + timedelta(days=1)).isoformat()
-EVALUATOR = {"X-User-Id": "eval-1", "X-User-Role": "internal_evaluator"}
-ASSESSOR = {"X-User-Id": "asr-mehdi", "X-User-Role": "assessor"}
-MANAGER = {"X-User-Id": "mgr-1", "X-User-Role": "manager"}
+EVALUATOR = auth("eval-1", "internal_evaluator")
+ASSESSOR = auth("asr-mehdi", "assessor")
+MANAGER = auth("mgr-1", "manager")
 
 
 def call(name, args, n=1):
@@ -145,7 +145,7 @@ def test_bad_arguments_and_unknown_tools_do_not_crash(make):
 def test_other_user_cannot_open_my_conversation_or_confirm(make):
     client, _, _ = make([call("prepare_reschedule_after_withdrawal", FULL), AIMessage(content="ok")])
     turn = client.post("/assistant/conversations", headers=EVALUATOR, json={"message": "x"}).json()
-    other = {"X-User-Id": "rec-1", "X-User-Role": "recruiter"}
+    other = auth("rec-1", "recruiter")
     assert client.get(f"/assistant/conversations/{turn['conversation_id']}", headers=other).status_code == 404
     assert client.post(f"/actions/{turn['cards'][0]['action_id']}/confirm", headers=other).status_code == 404
 

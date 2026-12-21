@@ -11,11 +11,11 @@ from app.schemas.scheduling import ShortlistedCandidate
 from app.tools import mock_data
 from app.tools.backend_client import MockBackendClient
 from tests.actions.test_agent import ScriptedModel
-from tests.conftest import FakeLLM
+from tests.conftest import FakeLLM, auth
 from tests.orchestration.test_schedule_shortlist import FakeWriter
 
 TODAY = date(2026, 12, 21)
-EVALUATOR = {"X-User-Id": "eval-1", "X-User-Role": "internal_evaluator"}
+EVALUATOR = auth("eval-1", "internal_evaluator")
 CANDIDATE_L = ShortlistedCandidate.model_validate(mock_data.SHORTLISTS["REC-2026-024"][3])
 
 

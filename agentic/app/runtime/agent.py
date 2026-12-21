@@ -75,6 +75,26 @@ class PrepareScheduleShortlistArgs(BaseModel):
                                                      "d'entretien")
 
 
+class MessageRecipient(BaseModel):
+    candidate_id: str = Field(..., description="Identifiant de la candidature, ex. APP-211")
+    name: str | None = Field(None, description="Nom du candidat")
+    cv_language: str | None = Field(None, description="Langue du CV : fr ou en (fr par défaut)")
+
+
+class PrepareCandidateMessageArgs(BaseModel):
+    kind: str | None = Field(None, description="shortlisted, rejected, selected, not_selected, "
+                                               "interview_invitation, schedule_change ou missing_documents")
+    candidates: list[MessageRecipient] | None = Field(None, description="Candidats destinataires")
+    role_title: str | None = Field(None, description="Intitulé du poste")
+    interview_type: str | None = Field(None, description="Type d'entretien (invitation / changement de créneau)")
+    interviewer_role: str | None = Field(None, description="Rôle de l'interlocuteur (invitation / changement)")
+    duration_minutes: int | None = Field(None, description="Durée de l'entretien en minutes")
+    location_or_link: str | None = Field(None, description="Lieu ou lien de l'entretien")
+    preparation: str | None = Field(None, description="Consignes de préparation pour le candidat")
+    new_slot: str | None = Field(None, description="Nouveau créneau, seulement pour schedule_change")
+    missing_items: str | None = Field(None, description="Documents manquants, seulement pour missing_documents")
+
+
 class ListRecruitmentsArgs(BaseModel):
     pass
 
@@ -86,6 +106,7 @@ class MyKitsArgs(BaseModel):
 PREPARE_ARGS: dict[str, type[BaseModel]] = {
     "reschedule_after_withdrawal": PrepareRescheduleArgs,
     "schedule_shortlist": PrepareScheduleShortlistArgs,
+    "draft_candidate_message": PrepareCandidateMessageArgs,
 }
 PREPARE_HELP = {
     "reschedule_after_withdrawal": (
@@ -97,6 +118,10 @@ PREPARE_HELP = {
         "évaluateurs qualifiés, vérifie les disponibilités, propose un planning et cherche une alternative si "
         "besoin. Affiche une carte de validation ; après validation, les entretiens sont créés et un kit de "
         "questions est préparé par candidat."),
+    "draft_candidate_message": (
+        "Prépare (sans rien envoyer) des messages aux candidats, en français ou en anglais selon la langue de "
+        "leur CV : présélection, refus, sélection, invitation ou changement d'entretien, documents manquants. "
+        "Affiche un aperçu à confirmer ; rien n'est envoyé avant la confirmation."),
 }
 
 

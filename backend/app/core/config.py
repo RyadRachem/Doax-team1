@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     # Candidate response links (HMAC-SHA256). Valid until the earlier of TTL or interview start.
     link_signing_secret: str = DEFAULT_LINK_SECRET
     link_ttl_days: int = 14
+    # Uploaded candidate documents (local disk; a volume in Docker). Never served directly.
+    storage_dir: str = "storage"
+    # Service key(s) for /api/internal/* (comma separated, at least 32 characters each).
+    internal_api_keys: str = ""
+    # Shared rate-limit store for several workers, e.g. redis://redis:6379/0. Empty = in-process.
+    rate_limit_redis_url: str = ""
 
     @property
     def docs_enabled(self) -> bool:
@@ -63,6 +69,10 @@ class Settings(BaseSettings):
     @property
     def allowed_hosts_list(self) -> list[str]:
         return [h.strip() for h in self.allowed_hosts.split(",") if h.strip()]
+
+    @property
+    def internal_api_keys_list(self) -> list[str]:
+        return [k.strip() for k in self.internal_api_keys.split(",") if k.strip()]
 
     @property
     def cors_origins_list(self) -> list[str]:
@@ -79,6 +89,8 @@ class Settings(BaseSettings):
                 or len(self.link_signing_secret) < 32
             ):
                 problems.append("LINK_SIGNING_SECRET is default or shorter than 32 characters")
+            if any(len(k) < 32 for k in self.internal_api_keys_list):
+                problems.append("INTERNAL_API_KEYS has a key shorter than 32 characters")
             if self.first_hr_password == DEFAULT_HR_PASSWORD:
                 problems.append("FIRST_HR_PASSWORD is the default")
             if problems:

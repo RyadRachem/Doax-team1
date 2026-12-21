@@ -7,6 +7,7 @@ from app.middleware.responses import send_json_error
 _UPLOAD_PATHS = (
     re.compile(r"^/applications/[^/]+/documents$"),
     re.compile(r"^/public/candidate/[^/]+/documents$"),
+    re.compile(r"^/public/postings/[^/]+/applications$"),
 )
 
 

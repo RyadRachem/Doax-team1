@@ -78,6 +78,12 @@ REQUEST_TRANSITIONS: list[Transition] = [
     Transition("request", "submitted", "return", _roles(Role.HR), "returned", stage_to=1),
     Transition("request", "submitted", "reject", _roles(Role.HR), "rejected"),
     Transition("request", "approved", "close", _roles(Role.HR), "closed"),
+    # Cancellation with a reason: the manager withdraws a request not yet approved, HR stops an
+    # approved recruitment before its final decision.
+    Transition("request", "draft", "cancel", _roles(Role.MANAGER), "closed"),
+    Transition("request", "returned", "cancel", _roles(Role.MANAGER), "closed"),
+    Transition("request", "submitted", "cancel", _roles(Role.MANAGER), "closed"),
+    Transition("request", "approved", "cancel", _roles(Role.HR), "closed"),
 ]
 
 
@@ -127,6 +133,15 @@ class StageTransition:
 STAGE_TABLE: list[StageTransition] = [
     StageTransition(3, "posting_approved", _roles(Role.HR), 4),
     StageTransition(4, "strategy_approved", _roles(Role.HR), 5),
+    # Intake closes, screening starts (the posting stops accepting applications).
+    StageTransition(5, "preselection_started", _roles(Role.RECRUITER), 6),
+    # Shortlist handed to the internal evaluator.
+    StageTransition(6, "preselection_completed", _roles(Role.RECRUITER), 7),
+    # Every planned interview is evaluated or cancelled.
+    StageTransition(7, "evaluation_completed", _roles(Role.INTERNAL_EVALUATOR), 8),
+    StageTransition(8, "synthesis_forwarded", _roles(Role.RECRUITER), 9),
+    # HR or the manager asks for another evaluation before deciding.
+    StageTransition(9, "complementary_evaluation", _roles(Role.HR, Role.MANAGER), 7),
 ]
 
 
@@ -238,6 +253,9 @@ def apply(
         timestamp=utcnow(),
     )
     after_commit(db, lambda: on_status_changed(event))
+    from app.services.workflow.notifications import on_transition
+
+    on_transition(db, entity, obj, action, actor, reason)
     return transition
 
 
@@ -302,28 +320,71 @@ def move_interview(
 
 
 def mark_application_evaluated(db: Session, app: Application, actor_id: int | None) -> None:
-    if app.status == "evaluated":
+    # Only a shortlisted application becomes evaluated; a withdrawn one keeps its status.
+    if (app.status, "evaluated") not in APPLICATION_MOVES:
         return
+    move_application(db, app, "evaluated", actor_id, audit_action="application_evaluated")
+
+
+# ---- applications (stages 5, 6, 7 and 9) ----
+
+APPLICATION_MOVES: set[tuple[str, str]] = {
+    ("received", "screening"),  # the recruiter sorted it (stage 5)
+    ("received", "shortlisted"),  # stage 6 decisions, justification mandatory
+    ("screening", "shortlisted"),
+    ("received", "rejected"),
+    ("screening", "rejected"),
+    ("shortlisted", "screening"),  # decision reopened during stage 6
+    ("rejected", "screening"),
+    ("shortlisted", "evaluated"),  # every assessor submitted (stage 7)
+    ("evaluated", "shortlisted"),  # complementary evaluation (stage 9 -> 7)
+    ("evaluated", "hired"),  # validated final decision
+    ("evaluated", "rejected"),  # not selected by the final decision
+    ("shortlisted", "rejected"),
+    ("received", "withdrawn"),  # the candidate withdrew
+    ("screening", "withdrawn"),
+    ("shortlisted", "withdrawn"),
+    ("evaluated", "withdrawn"),
+}
+
+
+def move_application(
+    db: Session,
+    app: Application,
+    to: str,
+    actor_id: int | None,
+    reason: str | None = None,
+    *,
+    audit_action: str = "application_status_changed",
+) -> None:
     old = app.status
-    app.status = "evaluated"
+    if (old, to) not in APPLICATION_MOVES:
+        raise AppError(
+            409,
+            "invalid_status",
+            "This action is not allowed in the current status",
+            [{"status": old, "to": to}],
+        )
+    app.status = to
     app.version += 1
     db.add(
         StatusHistory(
             entity_type="application",
             entity_id=app.id,
             from_status=old,
-            to_status="evaluated",
+            to_status=to,
             actor_id=actor_id,
+            reason=reason,
         )
     )
     audit.record(
         db,
         actor_id=actor_id,
-        action="application_evaluated",
+        action=audit_action,
         entity_type="application",
         entity_id=app.public_id,
         before={"status": old},
-        after={"status": "evaluated"},
+        after={"status": to, "reason": reason},
     )
 
 
@@ -464,3 +525,51 @@ def mark_message(msg, status: str, at, error: str | None = None) -> None:
         msg.sent_at = at
     if status in ("failed", "unknown"):
         msg.last_error = error
+
+
+# ---- stages 6, 8 and 9: opinions, syntheses, final decisions, complementary evaluations ----
+
+OPINION_MOVES = {("requested", "given")}
+SYNTHESIS_MOVES = {("draft", "forwarded")}
+DECISION_MOVES = {
+    ("pending", "validated"),  # the second side validated
+    ("pending", "refused"),
+    ("pending", "superseded"),  # overtaken by a complementary evaluation or a cancellation
+}
+COMPLEMENTARY_MOVES = {("open", "returned")}
+
+
+def _move(obj, to: str, allowed: set[tuple[str, str]], code: str = "invalid_status") -> None:
+    if (obj.status, to) not in allowed:
+        raise AppError(
+            409,
+            code,
+            "This action is not allowed in the current status",
+            [{"status": obj.status, "to": to}],
+        )
+    obj.status = to
+    if hasattr(obj, "version"):
+        obj.version += 1
+
+
+def give_opinion(o, opinion: str, comment: str | None, at) -> None:
+    _move(o, "given", OPINION_MOVES, "already_answered")
+    o.opinion = opinion
+    o.comment = comment
+    o.given_at = at
+
+
+def forward_synthesis(s, actor_id: int, at) -> None:
+    _move(s, "forwarded", SYNTHESIS_MOVES)
+    s.forwarded_by = actor_id
+    s.forwarded_at = at
+
+
+def move_decision(d, to: str) -> None:
+    _move(d, to, DECISION_MOVES)
+
+
+def return_complementary(ce, synthesis_id: int, at) -> None:
+    _move(ce, "returned", COMPLEMENTARY_MOVES)
+    ce.synthesis_id = synthesis_id
+    ce.returned_at = at

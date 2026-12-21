@@ -41,6 +41,7 @@ from app.models import (  # noqa: E402
 )
 from app.services.cv_profile import build_profile  # noqa: E402
 from app.services.scheduling import WORKING_DAYS, business_tz, overlaps  # noqa: E402
+from scripts.demo_files import attach_pdf, example  # noqa: E402
 
 SKILLS = ["Architecture logicielle", "Bases de données", "Power BI", "Communication"]
 TUESDAY = 1
@@ -68,7 +69,7 @@ ASSESSORS = [
     ),
 ]
 CANDIDATES = ["Yasmine Belkacem", "Karim Ouali", "Lina Cherif", "Sofiane Rahmani", "Nadia Ferhat"]
-DOCS_EXAMPLE = Path(__file__).resolve().parents[2] / "docs" / "request.example.json"
+DOCS_EXAMPLE = example("request")
 
 
 def get_or_create(db, model, where, **fields):
@@ -236,6 +237,12 @@ def main() -> None:
             sha256="e" * 64,
             original_filename="cv_nadia_ferhat.pdf",
             content_type="application/pdf",
+        )
+        attach_pdf(
+            db,
+            doc,
+            "Nadia Ferhat - Alger\nCréation de tableaux de bord Power BI pour la banque.",
+            "Projets\nProjet universitaire : analyse de ventes en SQL.",
         )
         if not db.scalar(select(CvProfile).where(CvProfile.document_id == doc.id)):
             payload = json.loads(DOCS_EXAMPLE.read_text("utf-8"))

@@ -17,6 +17,11 @@ os.environ["JWT_SECRET"] = "test-secret-test-secret-test-secret-123456"
 os.environ["LINK_SIGNING_SECRET"] = "test-link-secret-test-link-secret-123456"
 os.environ["ALLOWED_HOSTS"] = "testserver,localhost"
 os.environ["CORS_ORIGINS"] = "http://localhost:3000"
+import tempfile  # noqa: E402
+
+os.environ["STORAGE_DIR"] = tempfile.mkdtemp(prefix="doxa-test-storage-")
+os.environ["INTERNAL_API_KEYS"] = "test-service-key-test-service-key-0001"
+os.environ["RATE_LIMIT_REDIS_URL"] = ""
 
 import pytest  # noqa: E402
 import sqlalchemy as sa  # noqa: E402
@@ -143,3 +148,6 @@ def db():
 @pytest.fixture
 def mail():
     return memory_sender()
+
+
+from tests.pipeline import pipe  # noqa: E402,F401  (fixture for stages 5-9)

@@ -137,6 +137,16 @@ def create_assignment(db: Session, actor: User, data: AssignmentCreate) -> Assig
         entity_id=a.public_id,
         after={"user": target.public_id, "request": req.public_id, "role": data.role_in_request},
     )
+    from app.services.notify import notify
+
+    notify(
+        db,
+        {target.id},
+        "assignment_created",
+        "request",
+        req.public_id,
+        f"Vous êtes affecté(e) au recrutement « {req.title or req.public_id} ».",
+    )
     return assignment_out(a, req.public_id, target.public_id)
 
 

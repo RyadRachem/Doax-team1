@@ -13,6 +13,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+# The PDF text quotes every evidence passage of docs/request.example.json (the import checks it).
+CV_PAGES = (
+    "Demo Candidate - Oran\nStagiaire data, Banque Exemple (2024)\n"
+    "Création de tableaux de bord Power BI pour la banque.",
+    "Projets\nProjet universitaire : analyse de ventes en SQL.",
+)
+
 from sqlalchemy import select  # noqa: E402
 
 from app.core.config import get_settings  # noqa: E402
@@ -28,10 +35,10 @@ from app.models import (  # noqa: E402
     User,
 )
 from app.services.cv_profile import build_profile  # noqa: E402
+from scripts.demo_files import attach_pdf, example  # noqa: E402
 
-DOCS = Path(__file__).resolve().parents[2] / "docs"
-REQUEST_JSON = DOCS / "request.example.json"
-RECEIPT_JSON = DOCS / "response.example.json"
+REQUEST_JSON = example("request")
+RECEIPT_JSON = example("response")
 
 
 def get_or_create(db, model, public_id: str, **fields):
@@ -100,6 +107,9 @@ def main() -> None:
             original_filename="cv_demo_01.pdf",
             content_type="application/pdf",
         )
+        if attach_pdf(db, doc, *CV_PAGES):
+            print(f"stored: CV file for {doc.public_id}")
+        payload["document_sha256"] = doc.sha256
 
         exists = db.scalar(
             select(CvProfile).where(

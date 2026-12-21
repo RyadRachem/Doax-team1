@@ -4,16 +4,16 @@ from fastapi import APIRouter, Depends, Query
 
 from app.dependencies.db import DbSession
 from app.dependencies.pagination import PageParams
-from app.dependencies.roles import require_roles
 from app.models import Role, User
 from app.modules.gestion_rh import repository as repo
 from app.modules.gestion_rh import service
 from app.modules.gestion_rh.schemas import UserCreate, UserCreated, UserOut, UserPage, UserUpdate
+from app.services.permissions import require_permission
 
-HrUser = Annotated[User, Depends(require_roles(Role.HR))]
+HrUser = Annotated[User, Depends(require_permission("user.manage"))]
 
 router = APIRouter(
-    prefix="/users", tags=["gestion_rh"], dependencies=[Depends(require_roles(Role.HR))]
+    prefix="/users", tags=["gestion_rh"], dependencies=[Depends(require_permission("user.manage"))]
 )
 
 

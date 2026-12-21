@@ -124,6 +124,9 @@ class RequestOut(BaseModel):
     stage: int
     rejection_code: str | None
     rejection_text: str | None
+    closure_kind: str | None = None  # completed | cancelled, once closed
+    closed_reason: str | None = None
+    closed_at: datetime | None = None
     version: int
     created_at: datetime
     updated_at: datetime

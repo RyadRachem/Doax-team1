@@ -1205,25 +1205,3 @@ def apply_replanning(db: Session, scope: Scope, actor: User, data: ReplanApplyIn
             CandidateMessageOut(**d) for d in messages_service.describe_messages(db, msg_rows)
         ],
     )
-
-
-# ---- candidate confirmation (public, by token) ----
-
-
-def confirm_by_token(db: Session, token: str):
-    iv = db.scalar(
-        select(Interview)
-        .where(Interview.confirmation_token_hash == sha256_hex(token))
-        .with_for_update()
-    )
-    if iv is None:
-        raise not_found("Invitation not found")
-    if iv.status == "invited":
-        if iv.starts_at <= utcnow():
-            raise conflict("interview_past", "This interview has already taken place")
-        iv.confirmed_at = utcnow()
-        move_interview(db, iv, "confirmed", None, "candidate_confirmed")
-    elif iv.status != "confirmed":
-        raise conflict("not_confirmable", "This invitation can no longer be confirmed")
-    db.flush()
-    return iv

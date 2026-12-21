@@ -276,17 +276,6 @@ def apply_replanning(
     )
 
 
-# ---- candidate (no account: token from the invitation e-mail) ----
-
-
-@public_router.post("/candidate/{token}/confirm-interview", response_model=ConfirmOut)
-def confirm_interview(token: Annotated[str, Path(min_length=20, max_length=200)], db: DbSession):
-    iv = service.confirm_by_token(db, token)
-    return ConfirmOut(
-        status=iv.status, starts_at=iv.starts_at, ends_at=iv.ends_at, location=iv.location
-    )
-
-
 # ---- signed candidate links (no account: the link is the credential) ----
 
 LinkToken = Annotated[str, Path(min_length=40, max_length=600)]

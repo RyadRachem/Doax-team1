@@ -100,6 +100,8 @@ export default function LoginPage() {
   const passwordFieldRef = useRef(null);
   const actionsRef = useRef(null);
   const demoRef = useRef(null);
+  const brandFlipRef = useRef(null);
+  const brandSloganRef = useRef(null);
   const activeAnimationsRef = useRef([]);
   const exitTimerRef = useRef(null);
   const [email, setEmail] = useState('');
@@ -133,19 +135,40 @@ export default function LoginPage() {
     }
 
     if (brandRef.current && typeof brandRef.current.animate === 'function') {
-      const isMobile = window.matchMedia('(max-width: 480px)').matches;
-      const startY = isMobile
-        ? Math.min(Math.max(window.innerHeight * 0.1, 46), 84)
-        : Math.min(Math.max(window.innerHeight * 0.12, 72), 118);
-      const startScale = isMobile ? 1.32 : 1.55;
+      const flip = brandFlipRef.current;
+      let startTransform = 'translate3d(0, 48px, 0) scale(1.25)';
+
+      if (flip) {
+        const endRect = brandRef.current.getBoundingClientRect();
+        const prevCenterX = flip.left + flip.width / 2;
+        const prevCenterY = flip.top + flip.height / 2;
+        const endCenterX = endRect.left + endRect.width / 2;
+        const endCenterY = endRect.top + endRect.height / 2;
+        const dx = prevCenterX - endCenterX;
+        const dy = prevCenterY - endCenterY;
+        const scale = endRect.width > 0 ? Math.min(Math.max(flip.width / endRect.width, 0.85), 1.65) : 1.25;
+        startTransform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+      }
 
       anims.push(
         brandRef.current.animate(
           [
-            { transform: `translate3d(0, ${startY}px, 0) scale(${startScale})` },
+            { transform: startTransform },
             { transform: 'translate3d(0, 0, 0) scale(1)' },
           ],
-          { duration: 760, easing: EASE_OUT_EXPO, fill: 'both' },
+          { duration: 780, easing: EASE_OUT_EXPO, fill: 'both' },
+        ),
+      );
+    }
+
+    if (brandSloganRef.current && typeof brandSloganRef.current.animate === 'function') {
+      anims.push(
+        brandSloganRef.current.animate(
+          [
+            { opacity: 0, transform: 'translate3d(0, 18px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+          ],
+          { duration: 680, delay: 200, easing: EASE_OUT_EXPO, fill: 'both' },
         ),
       );
     }
@@ -265,6 +288,9 @@ export default function LoginPage() {
 
   function handleContinue() {
     if (phase === 'intro') {
+      if (brandRef.current) {
+        brandFlipRef.current = brandRef.current.getBoundingClientRect();
+      }
       setFormAnimKey((prev) => prev + 1);
       setPhase('transition');
     }
@@ -353,40 +379,55 @@ export default function LoginPage() {
         ))}
       </div>
 
-      <main className="rc-login-container">
-        <div ref={brandRef} className={`rc-login-brand rc-login-brand--${phase}`}>
-          <div className="rc-login-mark-stage">
-            <span className="rc-login-mark-halo" aria-hidden="true" />
-            <svg
-              className="rc-login-orbit"
-              viewBox="0 0 120 120"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true"
-            >
-              <defs>
-                <linearGradient id="rcOrbitStreak" x1="12" y1="88" x2="108" y2="34" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#FF8500" stopOpacity="0" />
-                  <stop offset="45%" stopColor="#FFD28A" stopOpacity="0.95" />
-                  <stop offset="75%" stopColor="#FF8500" stopOpacity="1" />
-                  <stop offset="100%" stopColor="#FF8500" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <ellipse
-                className="rc-login-orbit__arc"
-                cx="60"
-                cy="62"
-                rx="46"
-                ry="30"
-                transform="rotate(-24 60 62)"
-                stroke="url(#rcOrbitStreak)"
-                strokeWidth="3.2"
-                strokeLinecap="round"
-              />
-            </svg>
-            <RecruliaMark />
+      <main className={`rc-login-container rc-login-container--${phase}`}>
+        <div className={`rc-login-brand-panel rc-login-brand-panel--${phase}`}>
+          <div ref={brandRef} className={`rc-login-brand rc-login-brand--${phase}`}>
+            <div className="rc-login-mark-stage">
+              <span className="rc-login-mark-halo" aria-hidden="true" />
+              <svg
+                className="rc-login-orbit"
+                viewBox="0 0 120 120"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
+              >
+                <defs>
+                  <linearGradient id="rcOrbitStreak" x1="12" y1="88" x2="108" y2="34" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stopColor="#FF8500" stopOpacity="0" />
+                    <stop offset="45%" stopColor="#FFD28A" stopOpacity="0.95" />
+                    <stop offset="75%" stopColor="#FF8500" stopOpacity="1" />
+                    <stop offset="100%" stopColor="#FF8500" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+                <ellipse
+                  className="rc-login-orbit__arc"
+                  cx="60"
+                  cy="62"
+                  rx="46"
+                  ry="30"
+                  transform="rotate(-24 60 62)"
+                  stroke="url(#rcOrbitStreak)"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <RecruliaMark />
+            </div>
+            <span className="rc-login-brand__name">Recrulia</span>
           </div>
-          <span className="rc-login-brand__name">Recrulia</span>
+
+          <div
+            ref={brandSloganRef}
+            className={`rc-login-brand-slogan rc-login-brand-slogan--${phase}`}
+            aria-hidden={isIntro}
+          >
+            <h2 className="rc-login-brand-slogan__title">
+              Le recrutement, du besoin à la décision.
+            </h2>
+            <p className="rc-login-brand-slogan__sub">
+              Pilotez vos demandes, grilles d’évaluation, présélections et décisions finales depuis un espace unifié.
+            </p>
+          </div>
         </div>
 
         <div

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { ChevronUp, LogOut, User, RefreshCw, X, Check } from 'lucide-react';
+import { ChevronUp, LogOut, User, RefreshCw, X, Check, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { useAuth } from '../auth/useAuth.js';
 import {
   ROLE_CONFIG,
@@ -8,15 +8,17 @@ import {
   getNavItemsForRole,
   getRoleMeta,
 } from '../config/navConfig.js';
-import { MOCK_USERS } from '../data/mockUsers.js';
+import { getDemoUsers } from '../data/mockUsers.js';
 import { CirclesMark } from '../components/CirclesMark.jsx';
 import { Avatar } from '../components/Avatar.jsx';
 import { useToast } from '../components/useToast.js';
 import './Sidebar.css';
 
-const IS_DEMO_MODE = import.meta.env.VITE_DEMO === 'true';
+// Application de démonstration interne : les 5 comptes métier sont toujours accessibles.
+const IS_DEMO_MODE = true;
+const DEMO_USERS = getDemoUsers();
 
-export function Sidebar({ isMobileOpen, onCloseMobile }) {
+export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, onCloseMobile }) {
   const { user, logout, switchDemoRole } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
@@ -27,6 +29,18 @@ export function Sidebar({ isMobileOpen, onCloseMobile }) {
 
   const roleMeta = getRoleMeta(user?.role);
   const navItems = getNavItemsForRole(user?.role);
+
+  // Group nav items by section while preserving order
+  const navSections = navItems.reduce((groups, item) => {
+    const sectionName = item.section || 'Navigation';
+    const existing = groups.find((g) => g.title === sectionName);
+    if (existing) {
+      existing.items.push(item);
+    } else {
+      groups.push({ title: sectionName, items: [item] });
+    }
+    return groups;
+  }, []);
 
   useEffect(() => {
     if (!isMenuOpen) return undefined;
@@ -92,7 +106,9 @@ export function Sidebar({ isMobileOpen, onCloseMobile }) {
       ) : null}
 
       <aside
-        className={`rc-sidebar rc-on-navy ${isMobileOpen ? 'rc-sidebar--mobile-open' : ''}`.trim()}
+        className={`rc-sidebar rc-on-navy ${isCollapsed ? 'rc-sidebar--collapsed' : ''} ${
+          isMobileOpen ? 'rc-sidebar--mobile-open' : ''
+        }`.trim()}
         data-surface="navy"
         aria-label="Navigation principale"
       >
@@ -101,6 +117,22 @@ export function Sidebar({ isMobileOpen, onCloseMobile }) {
             <CirclesMark size={28} decorative={false} label="Recrutia" />
             <span className="rc-sidebar__wordmark">Recrutia</span>
           </div>
+
+          {onToggleCollapse ? (
+            <button
+              type="button"
+              className="rc-sidebar__collapse-btn"
+              onClick={onToggleCollapse}
+              aria-label={isCollapsed ? 'Déplier la barre latérale' : 'Réduire la barre latérale'}
+              title={isCollapsed ? 'Déplier le menu' : 'Réduire le menu'}
+            >
+              {isCollapsed ? (
+                <PanelLeftOpen size={18} aria-hidden="true" />
+              ) : (
+                <PanelLeftClose size={18} aria-hidden="true" />
+              )}
+            </button>
+          ) : null}
 
           <button
             type="button"
@@ -113,29 +145,34 @@ export function Sidebar({ isMobileOpen, onCloseMobile }) {
         </div>
 
         <nav className="rc-sidebar__nav">
-          <ul className="rc-sidebar__list">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <li key={item.path} className="rc-sidebar__item">
-                  <NavLink
-                    to={item.path}
-                    onClick={onCloseMobile}
-                    title={item.label}
-                    className={({ isActive }) =>
-                      `rc-sidebar__link ${isActive ? 'rc-sidebar__link--active' : ''}`.trim()
-                    }
-                  >
-                    <Icon size={20} strokeWidth={2} className="rc-sidebar__icon" aria-hidden="true" />
-                    <span className="rc-sidebar__label">{item.label}</span>
-                    <span className="rc-sidebar__tooltip" role="tooltip">
-                      {item.label}
-                    </span>
-                  </NavLink>
-                </li>
-              );
-            })}
-          </ul>
+          {navSections.map((group) => (
+            <div key={group.title} className="rc-sidebar__section">
+              <div className="rc-sidebar__section-title">{group.title}</div>
+              <ul className="rc-sidebar__list">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <li key={item.path} className="rc-sidebar__item">
+                      <NavLink
+                        to={item.path}
+                        onClick={onCloseMobile}
+                        title={item.label}
+                        className={({ isActive }) =>
+                          `rc-sidebar__link ${isActive ? 'rc-sidebar__link--active' : ''}`.trim()
+                        }
+                      >
+                        <Icon size={20} strokeWidth={2} className="rc-sidebar__icon" aria-hidden="true" />
+                        <span className="rc-sidebar__label">{item.label}</span>
+                        <span className="rc-sidebar__tooltip" role="tooltip">
+                          {item.label}
+                        </span>
+                      </NavLink>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
 
         <div className="rc-sidebar__account" ref={accountRef}>
@@ -166,7 +203,7 @@ export function Sidebar({ isMobileOpen, onCloseMobile }) {
 
                   {isRolePickerOpen ? (
                     <div className="rc-sidebar__role-list">
-                      {MOCK_USERS.map((demoUser) => {
+                      {DEMO_USERS.map((demoUser) => {
                         const demoRoleLabel = ROLE_CONFIG[demoUser.role]?.label ?? demoUser.role;
                         const isCurrent = demoUser.role === user?.role;
                         return (

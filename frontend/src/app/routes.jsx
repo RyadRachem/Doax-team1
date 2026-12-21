@@ -3,114 +3,39 @@ import { ROLES } from '../config/navConfig.js';
 import { AppShell } from '../layout/AppShell.jsx';
 import { RequireAuth, RoleRoute, RootRedirect } from './guards.jsx';
 import LoginPage from '../pages/shared/LoginPage.jsx';
+import CandidateRsvpPage from '../pages/shared/CandidateRsvpPage.jsx';
 import StyleguidePage from '../pages/shared/StyleguidePage.jsx';
 import ProfilePage from '../pages/shared/ProfilePage.jsx';
 import RecruitmentDetailPage from '../pages/shared/RecruitmentDetailPage.jsx';
 import { NotFoundPage } from '../pages/shared/ErrorPages.jsx';
-import { RolePlaceholderPage } from '../pages/shared/RolePlaceholderPage.jsx';
 
-function makePlaceholder(title, description) {
-  return function PlaceholderRoute() {
-    return <RolePlaceholderPage title={title} description={description} />;
-  };
-}
+import ResponsableDashboardPage from '../pages/responsable/ResponsableDashboardPage.jsx';
+import ResponsableRequestsPage from '../pages/responsable/ResponsableRequestsPage.jsx';
+import ResponsableGridsPage from '../pages/responsable/ResponsableGridsPage.jsx';
+import ResponsableShortlistsPage from '../pages/responsable/ResponsableShortlistsPage.jsx';
+import ResponsableDecisionsPage from '../pages/responsable/ResponsableDecisionsPage.jsx';
 
-const ResponsableDashboard = makePlaceholder(
-  'Tableau de bord Responsable',
-  'Suivi de vos demandes de recrutement sur les 9 étapes et identification de l’acteur ayant la main (Phase 5).',
-);
-const ResponsableRequests = makePlaceholder(
-  'Mes demandes',
-  'Liste de vos demandes, création avec compétences qualifiées et resoumission après retour pour précisions (Phase 5).',
-);
-const ResponsableGrids = makePlaceholder(
-  "Grilles d'évaluation",
-  'Définition des critères pondérés, barèmes et gestion des versions verrouillées dès le début des entretiens (Phase 5).',
-);
-const ResponsableShortlists = makePlaceholder(
-  'Présélections',
-  'Consultation des profils présélectionnés par le recruteur, CV et avis du responsable (Phase 5).',
-);
-const ResponsableDecisions = makePlaceholder(
-  'Décisions finales',
-  'Comparatif final des candidats et validation conjointe avec la DRH (Phase 5).',
-);
+import DrhDashboardPage from '../pages/drh/DrhDashboardPage.jsx';
+import DrhRequestsPage from '../pages/drh/DrhRequestsPage.jsx';
+import DrhOffersPage from '../pages/drh/DrhOffersPage.jsx';
+import DrhDecisionsPage from '../pages/drh/DrhDecisionsPage.jsx';
+import DrhHistoryPage from '../pages/drh/DrhHistoryPage.jsx';
+import DrhUsersPage from '../pages/drh/DrhUsersPage.jsx';
 
-const DrhDashboard = makePlaceholder(
-  'Tableau de bord DRH',
-  'Files de validation prioritaires : demandes à examiner, stratégies à approuver, décisions finales et indicateurs d’ancienneté (Phase 8).',
-);
-const DrhRequests = makePlaceholder(
-  'Demandes de recrutement',
-  'Revue complète des besoins et compétences, approbation, retour pour précisions ou refus motivé (Phase 8).',
-);
-const DrhOffers = makePlaceholder(
-  'Offres et stratégies',
-  'Validation ou renvoi des projets d’annonces et des stratégies de sourcing proposées par les recruteurs (Phase 8).',
-);
-const DrhDecisions = makePlaceholder(
-  'Décisions finales',
-  'Espace de décision DRH : synthèse, avis du responsable, matrice comparative et enregistrement officiel (Phase 8).',
-);
-const DrhHistory = makePlaceholder(
-  'Historique complet',
-  'Journal chronologique des versions, auteurs et dates avec export PDF (Phase 8).',
-);
-const DrhUsers = makePlaceholder(
-  'Utilisateurs et accès',
-  'Gestion des comptes internes, délégations temporaires avec date de fin et journal d’audit (Phase 8).',
-);
+import RecruteurDashboardPage from '../pages/recruteur/RecruteurDashboardPage.jsx';
+import RecruteurOffersPage from '../pages/recruteur/RecruteurOffersPage.jsx';
+import RecruteurApplicationsPage from '../pages/recruteur/RecruteurApplicationsPage.jsx';
+import RecruteurSummariesPage from '../pages/recruteur/RecruteurSummariesPage.jsx';
+import RecruteurFollowupPage from '../pages/recruteur/RecruteurFollowupPage.jsx';
 
-const RecruteurDashboard = makePlaceholder(
-  'Tableau de bord Recruteur',
-  'Vue kanban par étape du processus et liste de tâches prioritaires (Phase 6).',
-);
-const RecruteurOffers = makePlaceholder(
-  'Offres et stratégies',
-  'Rédaction des annonces versionnées et définition des canaux de recherche soumis à la DRH (Phase 6).',
-);
-const RecruteurApplications = makePlaceholder(
-  'Candidatures',
-  'Traitement de plus de 300 candidatures avec recherche, filtres, visionneuse de CV et motifs obligatoires (Phase 6).',
-);
-const RecruteurSummaries = makePlaceholder(
-  'Synthèses',
-  'Tableau comparatif des candidats par critère, notes consolidées et transmission à la DRH (Phase 6).',
-);
-const RecruteurFollowup = makePlaceholder(
-  'Suivi candidats',
-  'Historique des e-mails envoyés aux candidats, modèles et prévisualisation avant envoi groupé (Phase 6).',
-);
+import InterneBoardPage from '../pages/evaluateur-interne/InterneBoardPage.jsx';
+import InternePlansPage from '../pages/evaluateur-interne/InternePlansPage.jsx';
+import InternePlanningPage from '../pages/evaluateur-interne/InternePlanningPage.jsx';
+import InterneTrackingPage from '../pages/evaluateur-interne/InterneTrackingPage.jsx';
 
-const InterneBoard = makePlaceholder(
-  "Tableau d'évaluation",
-  'Vue d’avancement des évaluations par dossier de recrutement (Phase 7).',
-);
-const InternePlans = makePlaceholder(
-  "Plans d'évaluation",
-  'Compétences à évaluer, type d’entretien par candidat et affectation des évaluateurs par compétence (Phase 7).',
-);
-const InternePlanning = makePlaceholder(
-  'Planning des entretiens',
-  'Calendrier, détection de conflits, vue avant/après reprogrammation et suivi des réponses candidats (Phase 7).',
-);
-const InterneTracking = makePlaceholder(
-  'Suivi des évaluations',
-  'Détection des fiches manquantes et relance des évaluateurs (Phase 7).',
-);
-
-const OperationnelInterviews = makePlaceholder(
-  'Mes entretiens',
-  'Entretiens à venir avec horaires, modalités et compétences exactes à évaluer (Phase 4).',
-);
-const OperationnelEvaluations = makePlaceholder(
-  'Évaluations',
-  'Fiches générées depuis la grille : notes par critère, observations obligatoires, sauvegarde auto et verrouillage après soumission (Phase 4).',
-);
-const OperationnelAvailability = makePlaceholder(
-  'Mes disponibilités',
-  'Déclaration des créneaux indisponibles et désistement motivé signalant les entretiens à reprogrammer (Phase 4).',
-);
+import OperationnelInterviewsPage from '../pages/evaluateur-operationnel/OperationnelInterviewsPage.jsx';
+import OperationnelEvaluationsPage from '../pages/evaluateur-operationnel/OperationnelEvaluationsPage.jsx';
+import OperationnelAvailabilityPage from '../pages/evaluateur-operationnel/OperationnelAvailabilityPage.jsx';
 
 export const router = createBrowserRouter([
   {
@@ -120,6 +45,10 @@ export const router = createBrowserRouter([
   {
     path: '/login',
     element: <LoginPage />,
+  },
+  {
+    path: '/rsvp/:token',
+    element: <CandidateRsvpPage />,
   },
   {
     path: '/styleguide',
@@ -137,104 +66,108 @@ export const router = createBrowserRouter([
         element: (
           <RoleRoute
             viewsByRole={{
-              [ROLES.RESPONSABLE]: ResponsableDashboard,
-              [ROLES.DRH]: DrhDashboard,
-              [ROLES.RECRUTEUR]: RecruteurDashboard,
+              [ROLES.RESPONSABLE]: ResponsableDashboardPage,
+              [ROLES.DRH]: DrhDashboardPage,
+              [ROLES.RECRUTEUR]: RecruteurDashboardPage,
             }}
           />
         ),
       },
       {
         path: '/mes-demandes',
-        element: <RoleRoute viewsByRole={{ [ROLES.RESPONSABLE]: ResponsableRequests }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.RESPONSABLE]: ResponsableRequestsPage }} />,
       },
       {
         path: '/grilles-evaluation',
-        element: <RoleRoute viewsByRole={{ [ROLES.RESPONSABLE]: ResponsableGrids }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.RESPONSABLE]: ResponsableGridsPage }} />,
       },
       {
         path: '/preselections',
-        element: <RoleRoute viewsByRole={{ [ROLES.RESPONSABLE]: ResponsableShortlists }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.RESPONSABLE]: ResponsableShortlistsPage }} />,
       },
       {
         path: '/decisions-finales',
         element: (
           <RoleRoute
             viewsByRole={{
-              [ROLES.RESPONSABLE]: ResponsableDecisions,
-              [ROLES.DRH]: DrhDecisions,
+              [ROLES.RESPONSABLE]: ResponsableDecisionsPage,
+              [ROLES.DRH]: DrhDecisionsPage,
             }}
           />
         ),
       },
       {
         path: '/demandes',
-        element: <RoleRoute viewsByRole={{ [ROLES.DRH]: DrhRequests }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.DRH]: DrhRequestsPage }} />,
       },
       {
         path: '/offres-et-strategies',
         element: (
           <RoleRoute
             viewsByRole={{
-              [ROLES.DRH]: DrhOffers,
-              [ROLES.RECRUTEUR]: RecruteurOffers,
+              [ROLES.DRH]: DrhOffersPage,
+              [ROLES.RECRUTEUR]: RecruteurOffersPage,
             }}
           />
         ),
       },
       {
         path: '/historique',
-        element: <RoleRoute viewsByRole={{ [ROLES.DRH]: DrhHistory }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.DRH]: DrhHistoryPage }} />,
       },
       {
         path: '/utilisateurs-et-acces',
-        element: <RoleRoute viewsByRole={{ [ROLES.DRH]: DrhUsers }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.DRH]: DrhUsersPage }} />,
       },
       {
         path: '/candidatures',
-        element: <RoleRoute viewsByRole={{ [ROLES.RECRUTEUR]: RecruteurApplications }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.RECRUTEUR]: RecruteurApplicationsPage }} />,
       },
       {
         path: '/syntheses',
-        element: <RoleRoute viewsByRole={{ [ROLES.RECRUTEUR]: RecruteurSummaries }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.RECRUTEUR]: RecruteurSummariesPage }} />,
       },
       {
         path: '/suivi-candidats',
-        element: <RoleRoute viewsByRole={{ [ROLES.RECRUTEUR]: RecruteurFollowup }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.RECRUTEUR]: RecruteurFollowupPage }} />,
       },
       {
         path: '/tableau-d-evaluation',
-        element: <RoleRoute viewsByRole={{ [ROLES.EVALUATEUR_INTERNE]: InterneBoard }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.EVALUATEUR_INTERNE]: InterneBoardPage }} />,
       },
       {
         path: '/plans-d-evaluation',
-        element: <RoleRoute viewsByRole={{ [ROLES.EVALUATEUR_INTERNE]: InternePlans }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.EVALUATEUR_INTERNE]: InternePlansPage }} />,
       },
       {
         path: '/planning',
-        element: <RoleRoute viewsByRole={{ [ROLES.EVALUATEUR_INTERNE]: InternePlanning }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.EVALUATEUR_INTERNE]: InternePlanningPage }} />,
       },
       {
         path: '/suivi-evaluations',
-        element: <RoleRoute viewsByRole={{ [ROLES.EVALUATEUR_INTERNE]: InterneTracking }} />,
+        element: <RoleRoute viewsByRole={{ [ROLES.EVALUATEUR_INTERNE]: InterneTrackingPage }} />,
       },
       {
         path: '/mes-entretiens',
         element: (
-          <RoleRoute viewsByRole={{ [ROLES.EVALUATEUR_OPERATIONNEL]: OperationnelInterviews }} />
+          <RoleRoute
+            viewsByRole={{ [ROLES.EVALUATEUR_OPERATIONNEL]: OperationnelInterviewsPage }}
+          />
         ),
       },
       {
         path: '/evaluations',
         element: (
-          <RoleRoute viewsByRole={{ [ROLES.EVALUATEUR_OPERATIONNEL]: OperationnelEvaluations }} />
+          <RoleRoute
+            viewsByRole={{ [ROLES.EVALUATEUR_OPERATIONNEL]: OperationnelEvaluationsPage }}
+          />
         ),
       },
       {
         path: '/mes-disponibilites',
         element: (
           <RoleRoute
-            viewsByRole={{ [ROLES.EVALUATEUR_OPERATIONNEL]: OperationnelAvailability }}
+            viewsByRole={{ [ROLES.EVALUATEUR_OPERATIONNEL]: OperationnelAvailabilityPage }}
           />
         ),
       },

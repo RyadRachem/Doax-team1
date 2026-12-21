@@ -10,13 +10,36 @@ import { Header } from './Header.jsx';
 import { AiPanel } from './AiPanel.jsx';
 import './AppShell.css';
 
+const SIDEBAR_COLLAPSE_KEY = 'recrutia_sidebar_collapsed';
+
+function readCollapsedState() {
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export function AppShell() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const roleMeta = getRoleMeta(user?.role);
 
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => readCollapsedState());
   const [isAiOpen, setIsAiOpen] = useState(false);
+
+  function handleToggleSidebarCollapse() {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSE_KEY, String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }
 
   // Ferme le panneau IA si le rôle actif ne dispose pas d'assistant IA
   const canUseAi = Boolean(roleMeta?.hasAiPanel);
@@ -37,6 +60,8 @@ export function AppShell() {
     <div className="rc-shell">
       <Sidebar
         isMobileOpen={isMobileNavOpen}
+        isCollapsed={isSidebarCollapsed}
+        onToggleCollapse={handleToggleSidebarCollapse}
         onCloseMobile={() => setIsMobileNavOpen(false)}
       />
 

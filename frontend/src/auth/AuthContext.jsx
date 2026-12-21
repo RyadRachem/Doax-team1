@@ -10,7 +10,18 @@ function readStoredUser() {
     const raw = window.sessionStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.email || !parsed.role) return null;
+    if (!parsed || typeof parsed !== 'object' || !parsed.email || !parsed.role) {
+      window.sessionStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
+    // Règle 12 : expiration automatique lorsque la mission / affectation arrive à terme
+    if (parsed.assignmentExpiresAt) {
+      const todayIso = new Date().toISOString().slice(0, 10);
+      if (parsed.assignmentExpiresAt < todayIso) {
+        window.sessionStorage.removeItem(STORAGE_KEY);
+        return null;
+      }
+    }
     return parsed;
   } catch {
     return null;

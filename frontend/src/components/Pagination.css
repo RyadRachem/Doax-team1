@@ -1,0 +1,28 @@
+.rc-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-4);
+}
+
+.rc-pagination__info {
+  font-size: var(--text-small-size);
+  color: var(--text-muted);
+}
+
+.rc-pagination__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.rc-pagination__page {
+  font-size: var(--text-small-size);
+  font-weight: 600;
+  color: var(--navy-900);
+  padding: 0 var(--space-2);
+}

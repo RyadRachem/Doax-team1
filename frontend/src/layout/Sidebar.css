@@ -10,8 +10,10 @@
   padding: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-4);
   flex-shrink: 0;
+  box-shadow: var(--shadow-md);
+  transition: width var(--transition-fast);
   z-index: 200;
 }
 
@@ -37,6 +39,22 @@
   white-space: nowrap;
 }
 
+.rc-sidebar__collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  color: var(--text-on-navy-muted);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.rc-sidebar__collapse-btn:hover {
+  background-color: var(--navy-800);
+  color: var(--white);
+}
+
 .rc-sidebar__mobile-close {
   display: none;
   align-items: center;
@@ -54,6 +72,26 @@
 .rc-sidebar__nav {
   flex: 1;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.rc-sidebar__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.rc-sidebar__section-title {
+  padding: 0 var(--space-3);
+  margin-bottom: var(--space-1);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-on-navy-muted);
 }
 
 .rc-sidebar__list {
@@ -87,9 +125,10 @@
 
 .rc-sidebar__link--active,
 .rc-sidebar__link--active:hover {
-  background-color: var(--orange-500);
+  background-color: var(--purple-600);
   color: var(--white);
-  font-weight: 700;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--purple-200);
 }
 
 .rc-sidebar__icon {
@@ -262,8 +301,84 @@
   display: none;
 }
 
+/* Desktop collapsed state (>= 1024px) */
+@media (min-width: 1024px) {
+  .rc-sidebar--collapsed {
+    width: var(--sidebar-collapsed-width);
+    padding: var(--space-3);
+    align-items: center;
+  }
+
+  .rc-sidebar--collapsed .rc-sidebar__top {
+    padding: var(--space-1) 0 0;
+    flex-direction: column;
+    gap: var(--space-2);
+    justify-content: center;
+  }
+
+  .rc-sidebar--collapsed .rc-sidebar__wordmark,
+  .rc-sidebar--collapsed .rc-sidebar__section-title,
+  .rc-sidebar--collapsed .rc-sidebar__label,
+  .rc-sidebar--collapsed .rc-sidebar__account-info,
+  .rc-sidebar--collapsed .rc-sidebar__account-chevron {
+    display: none;
+  }
+
+  .rc-sidebar--collapsed .rc-sidebar__nav {
+    width: 100%;
+    overflow: visible;
+  }
+
+  .rc-sidebar--collapsed .rc-sidebar__link {
+    justify-content: center;
+    padding: 0;
+    width: 44px;
+    margin: 0 auto;
+  }
+
+  .rc-sidebar--collapsed .rc-sidebar__link:hover .rc-sidebar__tooltip,
+  .rc-sidebar--collapsed .rc-sidebar__link:focus-visible .rc-sidebar__tooltip {
+    display: block;
+    position: absolute;
+    left: calc(100% + var(--space-3));
+    top: 50%;
+    transform: translateY(-50%);
+    background-color: var(--navy-900);
+    color: var(--white);
+    border: 1px solid var(--border-on-navy);
+    border-radius: var(--radius);
+    padding: var(--space-1) var(--space-3);
+    font-size: var(--text-small-size);
+    font-weight: 500;
+    white-space: nowrap;
+    z-index: 40;
+    pointer-events: none;
+  }
+
+  .rc-sidebar--collapsed .rc-sidebar__account {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+  }
+
+  .rc-sidebar--collapsed .rc-sidebar__account-trigger {
+    width: auto;
+    padding: var(--space-1);
+    justify-content: center;
+  }
+
+  .rc-sidebar--collapsed .rc-sidebar__menu {
+    left: 0;
+    right: auto;
+    min-width: 220px;
+  }
+}
+
 /* Tablet collapsed icon rail (768px - 1023px) */
 @media (min-width: 768px) and (max-width: 1023px) {
+  .rc-sidebar__collapse-btn {
+    display: none;
+  }
   .rc-sidebar {
     width: var(--sidebar-collapsed-width);
     padding: var(--space-3);
@@ -276,6 +391,7 @@
   }
 
   .rc-sidebar__wordmark,
+  .rc-sidebar__section-title,
   .rc-sidebar__label,
   .rc-sidebar__account-info,
   .rc-sidebar__account-chevron {
@@ -357,6 +473,10 @@
 
   .rc-sidebar--mobile-open {
     transform: translateX(0);
+  }
+
+  .rc-sidebar__collapse-btn {
+    display: none;
   }
 
   .rc-sidebar__mobile-close {

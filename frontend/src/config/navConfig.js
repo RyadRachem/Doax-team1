@@ -16,93 +16,114 @@ import {
   CalendarClock,
   ClipboardEdit,
   Clock,
+  ShieldCheck,
 } from 'lucide-react';
+import { ROLES, ROLE_LABELS } from './workflow.js';
 
-export const ROLES = {
-  RESPONSABLE: 'responsable',
-  DRH: 'drh',
-  RECRUTEUR: 'recruteur',
-  EVALUATEUR_INTERNE: 'evaluateur_interne',
-  EVALUATEUR_OPERATIONNEL: 'evaluateur_operationnel',
-};
+export { ROLES };
 
+/**
+ * Configuration des 5 espaces internes.
+ * Aucun espace candidat : les candidats sont des dossiers gérés par les équipes internes.
+ */
 export const ROLE_CONFIG = {
   [ROLES.RESPONSABLE]: {
     key: ROLES.RESPONSABLE,
-    label: 'Responsable',
+    label: ROLE_LABELS[ROLES.RESPONSABLE],
+    description: 'Exprime le besoin, prépare la grille, donne son avis sur la présélection et valide la décision finale avec la DRH.',
     landingPath: '/tableau-de-bord',
-    hasAiPanel: false,
-    aiStarters: [],
+    hasAiPanel: true,
+    aiStarterTitle: 'Assistant de demande de recrutement',
+    aiStarters: [
+      'Aide-moi à rédiger ma demande de recrutement',
+      'Quelles compétences sont indispensables dès l’arrivée ?',
+      'Où en sont mes demandes ?',
+    ],
     navItems: [
-      { label: 'Tableau de bord', path: '/tableau-de-bord', icon: LayoutDashboard },
-      { label: 'Mes demandes', path: '/mes-demandes', icon: FileText },
-      { label: "Grilles d'évaluation", path: '/grilles-evaluation', icon: ClipboardList },
-      { label: 'Présélections', path: '/preselections', icon: UserCheck },
-      { label: 'Décisions finales', path: '/decisions-finales', icon: CheckCircle2 },
+      { label: 'Tableau de bord', path: '/tableau-de-bord', icon: LayoutDashboard, section: 'Principal' },
+      { label: 'Mes demandes', path: '/mes-demandes', icon: FileText, section: 'Recrutements' },
+      { label: "Grilles d'évaluation", path: '/grilles-evaluation', icon: ClipboardList, section: 'Recrutements' },
+      { label: 'Présélections', path: '/preselections', icon: UserCheck, section: 'Décisions' },
+      { label: 'Décisions finales', path: '/decisions-finales', icon: CheckCircle2, section: 'Décisions' },
     ],
   },
   [ROLES.DRH]: {
     key: ROLES.DRH,
-    label: 'DRH',
+    label: ROLE_LABELS[ROLES.DRH],
+    description: 'Examine les demandes, valide l’offre et la stratégie, arbitre les décisions finales et administre les accès.',
     landingPath: '/tableau-de-bord',
-    hasAiPanel: false,
-    aiStarters: [],
+    hasAiPanel: true,
+    aiStarterTitle: 'Briefing décisionnel DRH',
+    aiStarters: [
+      'Prépare mon briefing de décision finale',
+      'Compare les avis sur les finalistes',
+      'Quels dossiers sont en retard ?',
+    ],
     navItems: [
-      { label: 'Tableau de bord', path: '/tableau-de-bord', icon: LayoutDashboard },
-      { label: 'Demandes', path: '/demandes', icon: Inbox },
-      { label: 'Offres et stratégies', path: '/offres-et-strategies', icon: Megaphone },
-      { label: 'Décisions finales', path: '/decisions-finales', icon: CheckCircle2 },
-      { label: 'Historique', path: '/historique', icon: History },
-      { label: 'Utilisateurs et accès', path: '/utilisateurs-et-acces', icon: Users },
+      { label: 'Tableau de bord', path: '/tableau-de-bord', icon: LayoutDashboard, section: 'Principal' },
+      { label: 'Demandes', path: '/demandes', icon: Inbox, section: 'Pilotage RH' },
+      { label: 'Offres et stratégies', path: '/offres-et-strategies', icon: Megaphone, section: 'Pilotage RH' },
+      { label: 'Décisions finales', path: '/decisions-finales', icon: CheckCircle2, section: 'Pilotage RH' },
+      { label: 'Historique & audit', path: '/historique', icon: History, section: 'Administration' },
+      { label: 'Utilisateurs et accès', path: '/utilisateurs-et-acces', icon: Users, section: 'Administration' },
     ],
   },
   [ROLES.RECRUTEUR]: {
     key: ROLES.RECRUTEUR,
-    label: 'Recruteur',
+    label: ROLE_LABELS[ROLES.RECRUTEUR],
+    description: 'Rédige l’offre, propose la stratégie, traite les candidatures, présélectionne et compile la synthèse.',
     landingPath: '/tableau-de-bord',
     hasAiPanel: true,
+    aiStarterTitle: 'Assistant de présélection',
     aiStarters: [
-      'Trouver des CV correspondants',
-      'Pourquoi pas X ?',
-      'Rédiger les motifs de rejet',
+      'Trouver les CV correspondant à SQL et Power BI',
+      'Pourquoi ce candidat n’est-il pas dans la liste ?',
+      'Rédiger un motif de rejet pour les profils sans expérience',
+      'Où en sont les candidatures manquant de documents ?',
     ],
     navItems: [
-      { label: 'Tableau de bord', path: '/tableau-de-bord', icon: LayoutDashboard },
-      { label: 'Offres et stratégies', path: '/offres-et-strategies', icon: Megaphone },
-      { label: 'Candidatures', path: '/candidatures', icon: Users },
-      { label: 'Synthèses', path: '/syntheses', icon: FileSpreadsheet },
-      { label: 'Suivi candidats', path: '/suivi-candidats', icon: Mail },
+      { label: 'Tableau de bord', path: '/tableau-de-bord', icon: LayoutDashboard, section: 'Principal' },
+      { label: 'Offres et stratégies', path: '/offres-et-strategies', icon: Megaphone, section: 'Sourcing & Tri' },
+      { label: 'Candidatures', path: '/candidatures', icon: Users, section: 'Sourcing & Tri' },
+      { label: 'Synthèses', path: '/syntheses', icon: FileSpreadsheet, section: 'Suivi' },
+      { label: 'Suivi candidats', path: '/suivi-candidats', icon: Mail, section: 'Suivi' },
     ],
   },
   [ROLES.EVALUATEUR_INTERNE]: {
     key: ROLES.EVALUATEUR_INTERNE,
-    label: 'Évaluateur interne',
+    label: ROLE_LABELS[ROLES.EVALUATEUR_INTERNE],
+    description: 'Désigne les évaluateurs opérationnels par compétence, planifie les entretiens et suit la complétude des fiches.',
     landingPath: '/tableau-d-evaluation',
     hasAiPanel: true,
+    aiStarterTitle: 'Assistant de planification',
     aiStarters: [
-      'Reprogrammer les entretiens',
-      'Organiser les entretiens des présélectionnés',
+      'Organiser les entretiens des candidats présélectionnés',
+      'Proposer une reprogrammation après un désistement',
+      'Quelles fiches d’évaluation sont manquantes ?',
     ],
     navItems: [
-      { label: "Tableau d'évaluation", path: '/tableau-d-evaluation', icon: LayoutDashboard },
-      { label: "Plans d'évaluation", path: '/plans-d-evaluation', icon: ClipboardCheck },
-      { label: 'Planning', path: '/planning', icon: Calendar },
-      { label: 'Suivi des évaluations', path: '/suivi-evaluations', icon: ListChecks },
+      { label: "Tableau d'évaluation", path: '/tableau-d-evaluation', icon: LayoutDashboard, section: 'Principal' },
+      { label: "Plans d'évaluation", path: '/plans-d-evaluation', icon: ClipboardCheck, section: 'Évaluation' },
+      { label: 'Planning', path: '/planning', icon: Calendar, section: 'Évaluation' },
+      { label: 'Suivi des évaluations', path: '/suivi-evaluations', icon: ListChecks, section: 'Évaluation' },
     ],
   },
   [ROLES.EVALUATEUR_OPERATIONNEL]: {
     key: ROLES.EVALUATEUR_OPERATIONNEL,
-    label: 'Évaluateur opérationnel',
+    label: ROLE_LABELS[ROLES.EVALUATEUR_OPERATIONNEL],
+    description: 'Prépare les entretiens qui lui sont assignés, évalue uniquement les compétences attribuées et déclare ses disponibilités.',
     landingPath: '/mes-entretiens',
     hasAiPanel: true,
+    aiStarterTitle: 'Assistant de préparation d’entretien',
     aiStarters: [
-      'Préparer mon entretien',
-      'Questions suggérées',
+      'Préparer mon prochain entretien',
+      'Questions suggérées pour mes compétences assignées',
+      'Comment déclarer un désistement ?',
     ],
     navItems: [
-      { label: 'Mes entretiens', path: '/mes-entretiens', icon: CalendarClock },
-      { label: 'Évaluations', path: '/evaluations', icon: ClipboardEdit },
-      { label: 'Mes disponibilités', path: '/mes-disponibilites', icon: Clock },
+      { label: 'Mes entretiens', path: '/mes-entretiens', icon: CalendarClock, section: 'Principal' },
+      { label: 'Mes évaluations', path: '/evaluations', icon: ClipboardEdit, section: 'Entretiens' },
+      { label: 'Mes disponibilités', path: '/mes-disponibilites', icon: Clock, section: 'Entretiens' },
     ],
   },
 };
@@ -125,5 +146,7 @@ export function getPageTitleForPath(role, pathname) {
   if (match) return match.label;
   if (pathname.startsWith('/recrutements/')) return 'Détail du recrutement';
   if (pathname === '/profil') return 'Mon profil';
-  return 'Recrutia';
+  return 'Doxa Recrutement';
 }
+
+export { ShieldCheck };

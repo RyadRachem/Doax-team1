@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, AlertCircle } from 'lucide-react';
 import { useAuth } from '../../auth/useAuth.js';
-import { getLandingPathForRole } from '../../config/navConfig.js';
+import { ROLE_CONFIG, getLandingPathForRole } from '../../config/navConfig.js';
+import { getDemoUsers } from '../../data/mockUsers.js';
 import { CirclesMark } from '../../components/CirclesMark.jsx';
 import { FormField } from '../../components/FormField.jsx';
 import { Button } from '../../components/Button.jsx';
@@ -16,7 +17,8 @@ const VALUE_PILLS = [
 ];
 
 export default function LoginPage() {
-  const { user, isAuthenticated, login } = useAuth();
+  const { user, isAuthenticated, login, switchDemoRole } = useAuth();
+  const demoUsers = getDemoUsers();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -69,6 +71,13 @@ export default function LoginPage() {
       );
     } finally {
       setIsSubmitting(false);
+    }
+  }
+
+  function handleDemoLogin(roleKey) {
+    const nextUser = switchDemoRole(roleKey);
+    if (nextUser) {
+      navigate(getLandingPathForRole(nextUser.role), { replace: true });
     }
   }
 
@@ -201,6 +210,32 @@ export default function LoginPage() {
               {isSubmitting ? 'Connexion en cours…' : 'Se connecter'}
             </Button>
           </form>
+
+          <div className="rc-login__demo">
+            <p className="rc-label">Accès démonstration — 5 espaces internes</p>
+            <p className="rc-small rc-muted">
+              Aucun espace candidat : les candidats sont des dossiers pilotés par les équipes
+              internes. Choisissez un rôle pour ouvrir son espace (mot de passe libre pour la
+              connexion par e-mail).
+            </p>
+            <div className="rc-login__demo-list">
+              {demoUsers.map((demoUser) => (
+                <button
+                  key={demoUser.id}
+                  type="button"
+                  className="rc-login__demo-btn"
+                  onClick={() => handleDemoLogin(demoUser.role)}
+                >
+                  <span className="rc-login__demo-role">
+                    {ROLE_CONFIG[demoUser.role]?.label ?? demoUser.role}
+                  </span>
+                  <span className="rc-login__demo-name">
+                    {demoUser.name} · {demoUser.email}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </main>
     </div>

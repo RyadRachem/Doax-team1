@@ -17,3 +17,14 @@ build/
 .vscode/
 .idea/
 .DS_Store
+
+# Local data
+private/
+storage/
+.pytest_cache/
+.ruff_cache/
+
+# Private candidate documents
+/agentic/cvs/
+/agentic/data/
+/agentic/eval/runs/

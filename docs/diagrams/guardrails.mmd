@@ -1,0 +1,17 @@
+flowchart TD
+  n0["Identity"]:::service
+  n1["Input"]:::agent
+  n2["Scope"]:::service
+  n3["Retrieval"]:::agent
+  n4["Output"]:::agent
+  n5["Release and audit"]:::service
+  n0 --> n1
+  n1 --> n2
+  n2 --> n3
+  n3 --> n4
+  n4 --> n5
+  classDef recruiter fill:#00785A,color:#fff,stroke:#00785A
+  classDef evaluator fill:#205EBA,color:#fff,stroke:#205EBA
+  classDef assessor fill:#BD520C,color:#fff,stroke:#BD520C
+  classDef agent fill:#504198,color:#fff,stroke:#504198
+  classDef service fill:#304461,color:#fff,stroke:#304461

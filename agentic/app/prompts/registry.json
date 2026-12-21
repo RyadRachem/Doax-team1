@@ -1,0 +1,18 @@
+{
+  "answer_writer": 1,
+  "candidate_message_draft": 1,
+  "cv_profile_extraction": 1,
+  "disagreement_briefing": 1,
+  "evaluation_normalizer": 1,
+  "evidence_extraction": 1,
+  "interview_questions": 1,
+  "notes_structuring": 1,
+  "planner": 1,
+  "provider_check": 1,
+  "query_to_constraints": 1,
+  "rejection_reason_draft": 1,
+  "replanner": 1,
+  "request_clarifier": 1,
+  "section_labeling": 1,
+  "why_not": 1
+}

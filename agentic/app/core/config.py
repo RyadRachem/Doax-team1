@@ -31,6 +31,11 @@ class Settings(BaseSettings):
     # Orchestration: "agents" = supervisor + specialist agents (code planner as fallback); "code" = code planner only
     orchestrator_mode: Literal["agents", "code"] = "agents"
 
+    # CV search for the interview kits: "mock" = CV summary only, "hybrid" = Fadoua's RAG index (needs both paths)
+    rag_mode: Literal["mock", "hybrid"] = "mock"
+    rag_chroma_path: str = ""  # Chroma folder of the linked index, e.g. data/rag/chroma
+    rag_index_path: str = ""   # SQLite file written by sync_linked next to it
+
     max_questions: int = 6
     default_language: str = "fr"
 
@@ -42,11 +47,13 @@ class Settings(BaseSettings):
     def model_name(self) -> str:
         return self.llm_model or self.groq_model
 
-    @field_validator("sqlite_path")
+    @field_validator("sqlite_path", "rag_chroma_path", "rag_index_path")
     @classmethod
     def _inside_agentic_dir(cls, value: str) -> str:
         """A relative path means relative to agentic/, wherever the app is started from."""
-        return value if value == ":memory:" or Path(value).is_absolute() else str(AGENTIC_DIR / value)
+        if not value or value == ":memory:" or Path(value).is_absolute():
+            return value
+        return str(AGENTIC_DIR / value)
 
 
 @lru_cache

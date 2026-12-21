@@ -22,7 +22,7 @@ from app.runtime.action_service import ActionService
 from app.runtime.agent import ChatAgent
 from app.runtime.pending import PendingActionStore
 from app.tools.backend_client import BackendClient, HttpBackendClient, MockBackendClient
-from app.tools.rag_client import MockRagClient, RagClient
+from app.tools.rag_client import MockRagClient, RagClient, open_hybrid_rag
 
 
 def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None,
@@ -49,7 +49,10 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
         max_questions=settings.max_questions, default_language=settings.default_language)
 
     # Orchestration: a team of agents, with the code planner as fallback (or alone if ORCHESTRATOR_MODE=code).
-    rag = rag or MockRagClient()  # Fadoua's RAG service will replace it
+    if rag is None and settings.rag_mode == "hybrid":
+        rag = open_hybrid_rag(settings.rag_chroma_path, settings.rag_index_path)
+        app.add_event_handler("shutdown", rag.close)
+    rag = rag or MockRagClient()
     kits = kit_writer_factory or (lambda: KitAgent(model_factory, rag))
     app.state.kit_store = KitStore(settings.sqlite_path)
     workflows = {ShortlistScheduling.name: ShortlistScheduling(kits, app.state.kit_store)}
@@ -71,6 +74,7 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
     @app.get("/health", tags=["Health"])
     def health():
         return {"status": "ok", "backend_mode": settings.backend_mode, "orchestrator_mode": settings.orchestrator_mode,
+                "rag_mode": settings.rag_mode,
                 "llm_provider": settings.llm_provider,
                 "llm_model": settings.model_name, "llm_configured": bool(settings.api_key)}
 

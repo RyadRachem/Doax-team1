@@ -19,6 +19,15 @@ class EmailSender(Protocol):
     def send(self, to: str, subject: str, body: str) -> None: ...
 
 
+class EmailRejected(Exception):
+    """The SMTP server refused the message, or it never left: nothing was sent."""
+
+
+class EmailOutcomeUnknown(Exception):
+    """The message was handed over but the server's answer was lost: it may have been accepted.
+    Never resent automatically; a human decides."""
+
+
 class SmtpEmailSender:
     def send(self, to: str, subject: str, body: str) -> None:
         s = get_settings()
@@ -27,21 +36,46 @@ class SmtpEmailSender:
         msg["To"] = to
         msg["Subject"] = subject
         msg.set_content(body)
-        with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=s.smtp_timeout) as smtp:
-            smtp.send_message(msg)
+        try:
+            smtp = smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=s.smtp_timeout)
+        except (OSError, smtplib.SMTPException) as exc:
+            raise EmailRejected(f"connection: {type(exc).__name__}") from exc
+        with smtp:
+            try:
+                smtp.ehlo()
+                code, _ = smtp.mail(s.smtp_from)
+                if code != 250:
+                    raise EmailRejected(f"MAIL FROM refused ({code})")
+                code, _ = smtp.rcpt(to)
+                if code not in (250, 251):
+                    raise EmailRejected(f"RCPT TO refused ({code})")
+            except (OSError, smtplib.SMTPException) as exc:
+                raise EmailRejected(f"before data: {type(exc).__name__}") from exc
+            try:
+                code, _ = smtp.data(msg.as_bytes())
+            except smtplib.SMTPDataError as exc:  # explicit refusal: nothing accepted
+                raise EmailRejected(f"DATA refused ({exc.smtp_code})") from exc
+            except (OSError, smtplib.SMTPException) as exc:  # answer lost after the data
+                raise EmailOutcomeUnknown(f"after data: {type(exc).__name__}") from exc
+            if code != 250:
+                raise EmailRejected(f"DATA refused ({code})")
 
 
 class MemoryEmailSender:
-    """Test/dev sender that keeps messages in memory. `fail_next` simulates an SMTP outage."""
+    """Test/dev sender that keeps messages in memory. `fail` simulates an SMTP outage,
+    `unknown` an answer lost after the data was sent (the message is kept, as it may arrive)."""
 
     def __init__(self) -> None:
         self.outbox: list[dict] = []
         self.fail = False
+        self.unknown = False
 
     def send(self, to: str, subject: str, body: str) -> None:
         if self.fail:
-            raise ConnectionError("simulated SMTP outage")
+            raise EmailRejected("simulated SMTP outage")
         self.outbox.append({"to": to, "subject": subject, "body": body})
+        if self.unknown:
+            raise EmailOutcomeUnknown("simulated lost answer")
 
 
 _memory = MemoryEmailSender()
@@ -67,10 +101,14 @@ def deliver(
     missing_hash_value: str | None = None,
     attempt: int = 1,
 ) -> EmailLog:
-    """Sends and logs one attempt. A failure is recorded, never raised."""
+    """Sends and logs one attempt. A failure is recorded, never raised. An uncertain outcome is
+    logged as `unknown` (flagged for human review, never resent automatically)."""
     status, error = "sent", None
     try:
         get_email_sender().send(to, subject, body)
+    except EmailOutcomeUnknown as exc:
+        status, error = "unknown", str(exc)[:300]
+        logger.warning("email outcome unknown purpose=%s", purpose)
     except Exception as exc:
         status, error = "failed", f"{type(exc).__name__}: {exc}"[:300]
         logger.warning("email send failed purpose=%s error=%s", purpose, type(exc).__name__)
@@ -101,7 +139,8 @@ def notify_missing(
                 EmailLog.purpose == "missing_attributes",
                 EmailLog.subject_user_id == user.id,
                 EmailLog.object_ref == object_ref,
-                EmailLog.status == "sent",
+                # An uncertain attempt may have arrived: never resend it automatically.
+                EmailLog.status.in_(("sent", "unknown")),
             )
             .order_by(EmailLog.id.desc())
             .limit(1)

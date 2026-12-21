@@ -66,6 +66,7 @@ def clean(database):
     mail = memory_sender()
     mail.outbox.clear()
     mail.fail = False
+    mail.unknown = False
     yield
 
 

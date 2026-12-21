@@ -62,7 +62,7 @@ class StatusHistory(Base):
 class EmailLog(Base):
     __tablename__ = "email_log"
     __table_args__ = (
-        CheckConstraint("status IN ('sent','failed')", name="status"),
+        CheckConstraint("status IN ('sent','failed','unknown')", name="status"),
         Index("ix_email_log_dedupe", "purpose", "subject_user_id", "object_ref"),
     )
 

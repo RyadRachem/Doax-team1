@@ -1,0 +1,17 @@
+flowchart TD
+  n0["Request a posting edit"]:::recruiter
+  n1["Return preview"]:::agent
+  n2["Confirm in the UI"]:::recruiter
+  n3["Recheck authority"]:::service
+  n4["Save posting and audit"]:::service
+  n5["Return trace"]:::agent
+  n0 --> n1
+  n1 --> n2
+  n2 --> n3
+  n3 --> n4
+  n4 --> n5
+  classDef recruiter fill:#00785A,color:#fff,stroke:#00785A
+  classDef evaluator fill:#205EBA,color:#fff,stroke:#205EBA
+  classDef assessor fill:#BD520C,color:#fff,stroke:#BD520C
+  classDef agent fill:#504198,color:#fff,stroke:#504198
+  classDef service fill:#304461,color:#fff,stroke:#304461

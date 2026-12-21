@@ -1,0 +1,494 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CandidateProfile": {
+      "additionalProperties": false,
+      "description": "Facts extracted from one version of one CV, before linking it to a job.",
+      "properties": {
+        "contact": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Contact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "education": {
+          "items": {
+            "$ref": "#/$defs/Education"
+          },
+          "title": "Education",
+          "type": "array"
+        },
+        "experiences": {
+          "items": {
+            "$ref": "#/$defs/Experience"
+          },
+          "title": "Experiences",
+          "type": "array"
+        },
+        "projects": {
+          "items": {
+            "$ref": "#/$defs/Project"
+          },
+          "title": "Projects",
+          "type": "array"
+        },
+        "skills": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Skills",
+          "type": "array"
+        },
+        "technologies": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Technologies",
+          "type": "array"
+        },
+        "skill_evidence": {
+          "items": {
+            "$ref": "#/$defs/SkillEvidence"
+          },
+          "title": "Skill Evidence",
+          "type": "array"
+        },
+        "certifications": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Certifications",
+          "type": "array"
+        },
+        "languages": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Languages",
+          "type": "array"
+        },
+        "estimated_experience_months": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimated Experience Months"
+        },
+        "stated_seniority": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stated Seniority"
+        },
+        "quality_flags": {
+          "items": {
+            "enum": [
+              "partial_extraction",
+              "ambiguous_dates",
+              "unknown_language",
+              "needs_ocr",
+              "unverified_evidence"
+            ],
+            "type": "string"
+          },
+          "title": "Quality Flags",
+          "type": "array"
+        }
+      },
+      "title": "CandidateProfile",
+      "type": "object"
+    },
+    "Contact": {
+      "additionalProperties": false,
+      "description": "For authorized backend profile storage only.",
+      "properties": {
+        "full_name": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Full Name"
+        },
+        "email": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Email"
+        },
+        "phone": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Phone"
+        },
+        "city": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "City"
+        }
+      },
+      "title": "Contact",
+      "type": "object"
+    },
+    "Education": {
+      "additionalProperties": false,
+      "properties": {
+        "qualification": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Qualification",
+          "type": "string"
+        },
+        "institution": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Institution"
+        },
+        "graduation_year": {
+          "anyOf": [
+            {
+              "maximum": 9999,
+              "minimum": 1000,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Graduation Year"
+        }
+      },
+      "required": [
+        "qualification"
+      ],
+      "title": "Education",
+      "type": "object"
+    },
+    "Experience": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "enum": [
+            "employment",
+            "internship",
+            "freelance",
+            "unknown"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Title",
+          "type": "string"
+        },
+        "organization": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Organization"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2]))?$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "pattern": "^[0-9]{4}(-(0[1-9]|1[0-2]))?$",
+              "type": "string"
+            },
+            {
+              "const": "present",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End"
+        },
+        "responsibilities": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Responsibilities",
+          "type": "array"
+        },
+        "technologies": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Technologies",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "title"
+      ],
+      "title": "Experience",
+      "type": "object"
+    },
+    "Project": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Name",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "professional",
+            "academic",
+            "personal",
+            "unknown"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "minLength": 1,
+              "pattern": "\\S",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Description"
+        },
+        "technologies": {
+          "items": {
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": "string"
+          },
+          "title": "Technologies",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "kind"
+      ],
+      "title": "Project",
+      "type": "object"
+    },
+    "SkillEvidence": {
+      "additionalProperties": false,
+      "properties": {
+        "skill": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Skill",
+          "type": "string"
+        },
+        "evidence_type": {
+          "enum": [
+            "professional_project",
+            "academic_project",
+            "training_only",
+            "mentioned_only"
+          ],
+          "title": "Evidence Type",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 1,
+          "title": "Page",
+          "type": "integer"
+        },
+        "chunk_id": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Chunk Id",
+          "type": "string"
+        },
+        "quotation": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Quotation",
+          "type": "string"
+        },
+        "confidence": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confidence"
+        },
+        "duration_months": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duration Months"
+        }
+      },
+      "required": [
+        "skill",
+        "evidence_type",
+        "page",
+        "chunk_id",
+        "quotation"
+      ],
+      "title": "SkillEvidence",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "application_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Application Id",
+      "type": "string"
+    },
+    "document_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Document Id",
+      "type": "string"
+    },
+    "document_sha256": {
+      "pattern": "^[a-f0-9]{64}$",
+      "title": "Document Sha256",
+      "type": "string"
+    },
+    "document_language": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Document Language",
+      "type": "string"
+    },
+    "profile": {
+      "$ref": "#/$defs/CandidateProfile"
+    }
+  },
+  "required": [
+    "schema_version",
+    "application_id",
+    "document_id",
+    "document_sha256",
+    "document_language",
+    "profile"
+  ],
+  "title": "CandidateImport",
+  "type": "object"
+}

@@ -1,0 +1,14 @@
+quota: 25000000
+budget_share: 0.9
+max_output_tokens: 2048
+demo_output_tokens: 256
+max_context_bytes: 48000
+max_message: 2000
+max_search: 500
+max_steps: 8
+max_calls: 3
+max_replans: 2
+per_minute: 30
+max_concurrent: 4
+timeout_seconds: 30
+max_batch: 10

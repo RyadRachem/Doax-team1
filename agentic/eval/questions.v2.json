@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "dataset": "scripts.demo_hybrid.samples",
+  "questions": [
+    {"id":"q1","query":"Who used Power BI and SQL professionally?","expected_applications":["A"],"skills":["Power BI","SQL"],"kind":"professional_project","labels":{"A":"professional_project","B":"training_only","C":"mentioned_only","D":"academic_project"}},
+    {"id":"q2","query":"Qui a suivi un cours Power BI ?","expected_applications":["B"],"skills":["Power BI"],"kind":"training_only","labels":{"A":"professional_project","B":"training_only","C":"mentioned_only","D":"academic_project"}},
+    {"id":"q3","query":"Who managed Kubernetes clusters?","expected_applications":[],"skills":["Kubernetes"],"kind":"professional_project","labels":{"A":null,"B":null,"C":null,"D":null}},
+    {"id":"q4","query":"Classify SQL beside a separate dashboard action","cues":["work","action","other_skill","skills_list","s0"],"expected_label":"mentioned_only"},
+    {"id":"q5","query":"Classify a completed course","cues":["course","s0"],"expected_label":"training_only"},
+    {"id":"q6","query":"Classify a client project at university","cues":["academic","client","action","s0"],"expected_label":"academic_project"}
+  ]
+}

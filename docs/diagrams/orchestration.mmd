@@ -1,0 +1,17 @@
+flowchart TD
+  n0["Request interviews"]:::recruiter
+  n1["Plan within limits"]:::agent
+  n2["Check availability"]:::service
+  n3["Resolve conflicts"]:::agent
+  n4["Review proposed slots"]:::recruiter
+  n5["Receive interview questions"]:::assessor
+  n0 --> n1
+  n1 --> n2
+  n2 --> n3
+  n3 --> n4
+  n4 --> n5
+  classDef recruiter fill:#00785A,color:#fff,stroke:#00785A
+  classDef evaluator fill:#205EBA,color:#fff,stroke:#205EBA
+  classDef assessor fill:#BD520C,color:#fff,stroke:#BD520C
+  classDef agent fill:#504198,color:#fff,stroke:#504198
+  classDef service fill:#304461,color:#fff,stroke:#304461

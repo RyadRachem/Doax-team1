@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Doxa Agentic AI — Architecture & Workflow Diagrams</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  * { box-sizing: border-box; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
+  body { margin: 0; padding: 0; background: #ffffff; color: #0f172a; }
+  .page { page-break-after: always; width: 100%; padding: 4px 8px; }
+  .page:last-child { page-break-after: auto; }
+  .header { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 10px; }
+  .header h1 { font-size: 18px; margin: 0; color: #0f172a; }
+  .header .sub { font-size: 11px; color: #475569; }
+  .legend { display: flex; gap: 14px; font-size: 10.5px; margin-bottom: 8px; align-items: center; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: middle; }
+  svg { width: 100%; height: auto; display: block; }
+</style>
+</head>
+<body>
+
+<!-- PAGE 1: SYSTEM ARCHITECTURE & DATA FLOW -->
+<div class="page">
+  <div class="header">
+    <h1>1. Doxa Agentic AI — System Architecture &amp; Data Flow</h1>
+    <span class="sub">Training Camp XIII · Role-Aware, Privacy-First Recruitment Assistant</span>
+  </div>
+  <div class="legend">
+    <span><span class="dot" style="background:#dcfce7;border:1.5px solid #16a34a"></span>Recruiter (Green)</span>
+    <span><span class="dot" style="background:#dbeafe;border:1.5px solid #2563eb"></span>Internal Evaluator / HR (Blue)</span>
+    <span><span class="dot" style="background:#ffedd5;border:1.5px solid #ea580c"></span>Operational Assessor (Orange)</span>
+    <span><span class="dot" style="background:#f3e8ff;border:1.5px solid #7c3aed"></span>Manager (Purple)</span>
+    <span><span class="dot" style="background:#fef2f2;border:1.5px dashed #dc2626"></span>Security Boundary</span>
+  </div>
+
+  <svg viewBox="0 0 1120 610" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569"/>
+      </marker>
+      <marker id="arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+    </defs>
+
+    <!-- COLUMN 1: FRONTEND UI -->
+    <rect x="10" y="15" width="185" height="580" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+    <text x="102" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Frontend UI</text>
+    <text x="102" y="54" text-anchor="middle" font-size="10" fill="#475569">Chat · SSE Cards · Confirm</text>
+
+    <rect x="24" y="75" width="157" height="58" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+    <text x="102" y="99" text-anchor="middle" font-size="12" font-weight="700" fill="#14532d">Recruiter</text>
+    <text x="102" y="117" text-anchor="middle" font-size="10" fill="#166534">RAG Search · Why Not</text>
+
+    <rect x="24" y="150" width="157" height="58" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="102" y="174" text-anchor="middle" font-size="12" font-weight="700" fill="#1e3a8a">Internal Evaluator / HR</text>
+    <text x="102" y="192" text-anchor="middle" font-size="10" fill="#1e40af">Schedule · Reschedule · Audit</text>
+
+    <rect x="24" y="225" width="157" height="58" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+    <text x="102" y="249" text-anchor="middle" font-size="12" font-weight="700" fill="#7c2d12">Operational Assessor</text>
+    <text x="102" y="267" text-anchor="middle" font-size="10" fill="#9a3412">Pre-Interview Brief · Withdraw</text>
+
+    <rect x="24" y="300" width="157" height="58" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="2"/>
+    <text x="102" y="324" text-anchor="middle" font-size="12" font-weight="700" fill="#4c1d95">Manager</text>
+    <text x="102" y="342" text-anchor="middle" font-size="10" fill="#5b21b6">Draft Request · Role Compare</text>
+
+    <rect x="24" y="400" width="157" height="82" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+    <text x="102" y="422" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">SSE Streamed Cards</text>
+    <text x="102" y="440" text-anchor="middle" font-size="9.5" fill="#475569">• Evidence Citations</text>
+    <text x="102" y="455" text-anchor="middle" font-size="9.5" fill="#475569">• Pending Action Preview</text>
+    <text x="102" y="470" text-anchor="middle" font-size="9.5" fill="#475569">• Schedule &amp; Prep Cards</text>
+
+    <rect x="24" y="505" width="157" height="62" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
+    <text x="102" y="528" text-anchor="middle" font-size="11" font-weight="700" fill="#7f1d1d">UI Click Confirm</text>
+    <text x="102" y="545" text-anchor="middle" font-size="9.5" fill="#991b1b">Explicit human approval</text>
+    <text x="102" y="558" text-anchor="middle" font-size="9.5" fill="#991b1b">required for every write</text>
+
+    <!-- COLUMN 2: AGENTIC AI SERVICE -->
+    <rect x="225" y="15" width="600" height="580" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="1.8"/>
+    <text x="525" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Agentic AI Service (FastAPI · HTTPX · Pydantic · SQLite)</text>
+
+    <!-- Guardrails -->
+    <rect x="245" y="54" width="560" height="68" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2" stroke-dasharray="6,3"/>
+    <text x="525" y="75" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7f1d1d">Identity &amp; Guardrails Layer</text>
+    <text x="525" y="94" text-anchor="middle" font-size="10" fill="#991b1b">Bearer Token → GET /auth/me → Role &amp; Stage Tool Filter → Input/Injection Guard → Canary &amp; Output Guard</text>
+    <text x="525" y="110" text-anchor="middle" font-size="9.5" fill="#b91c1c">Never trusts role from chat text · Strips PII/secrets · Refuses hire/no-hire verdicts</text>
+
+    <!-- Orchestrator & Manager & Pending -->
+    <rect x="245" y="138" width="275" height="96" rx="8" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <text x="382" y="158" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Orchestration Engine</text>
+    <text x="382" y="176" text-anchor="middle" font-size="10" fill="#334155">Planner → Executor → Replanner</text>
+    <text x="382" y="192" text-anchor="middle" font-size="9.5" fill="#475569">Step &amp; replan limits · Pause for approval</text>
+    <text x="382" y="207" text-anchor="middle" font-size="9.5" fill="#475569">Resume → Post-approval interview questions</text>
+    <text x="382" y="222" text-anchor="middle" font-size="9.5" fill="#475569">Scheduling &amp; assessor withdrawal alternatives</text>
+
+    <rect x="535" y="138" width="270" height="44" rx="8" fill="#f3e8ff" stroke="#7c3aed" stroke-width="1.8"/>
+    <text x="670" y="157" text-anchor="middle" font-size="11" font-weight="700" fill="#4c1d95">Manager Review Preview</text>
+    <text x="670" y="172" text-anchor="middle" font-size="9.5" fill="#5b21b6">RequestAssistant + RoleBackend + compare_roles()</text>
+
+    <rect x="535" y="190" width="270" height="44" rx="8" fill="#fef2f2" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
+    <text x="670" y="209" text-anchor="middle" font-size="11" font-weight="700" fill="#7f1d1d">PENDING ACTION Store</text>
+    <text x="670" y="224" text-anchor="middle" font-size="9.5" fill="#991b1b">Preview + TTL Expiry + Idempotency (No write yet)</text>
+
+    <!-- RAG & Privacy Sub-box -->
+    <rect x="245" y="250" width="560" height="328" rx="8" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+    <text x="525" y="271" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">RAG &amp; Local Privacy Pipeline (400+ CVs)</text>
+
+    <rect x="262" y="286" width="526" height="58" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5,3"/>
+    <text x="525" y="305" text-anchor="middle" font-size="11" font-weight="700" fill="#7f1d1d">CV Ingestion &amp; Local PII Scrubbing (ingest_cv)</text>
+    <text x="525" y="321" text-anchor="middle" font-size="9.8" fill="#991b1b">PDF → PyMuPDF + OCR → Clean &amp; Section → Strip Protected Attributes BEFORE LLM → Evidence &amp; Profiles</text>
+    <text x="525" y="335" text-anchor="middle" font-size="9.2" fill="#b91c1c">SHA-256 deduplication · Injection scan flag · Only redacted text / anonymous cues leave machine</text>
+
+    <rect x="262" y="362" width="160" height="68" rx="7" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+    <text x="342" y="384" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f172a">Local Embeddings</text>
+    <text x="342" y="400" text-anchor="middle" font-size="9.5" fill="#334155">Multilingual E5 ONNX</text>
+    <text x="342" y="415" text-anchor="middle" font-size="9.5" fill="#475569">Runs on CPU (0 API cost)</text>
+
+    <rect x="442" y="362" width="166" height="68" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5,3"/>
+    <text x="525" y="384" text-anchor="middle" font-size="10.8" font-weight="700" fill="#7f1d1d">Chroma: cv_staging_e5</text>
+    <text x="525" y="400" text-anchor="middle" font-size="9.5" fill="#991b1b">Offline staging only</text>
+    <text x="525" y="415" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b91c1c">Search strictly blocked</text>
+
+    <rect x="626" y="362" width="162" height="68" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5,3"/>
+    <text x="707" y="382" text-anchor="middle" font-size="10.8" font-weight="700" fill="#7f1d1d">Chroma: cv_linked_e5</text>
+    <text x="707" y="398" text-anchor="middle" font-size="9.3" fill="#991b1b">Linked to app &amp; doc IDs</text>
+    <text x="707" y="413" text-anchor="middle" font-size="9.3" font-weight="700" fill="#b91c1c">Filtered INSIDE query</text>
+    <text x="707" y="424" text-anchor="middle" font-size="9" fill="#b91c1c">by authorized_ids</text>
+
+    <rect x="262" y="448" width="526" height="58" rx="7" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+    <text x="525" y="468" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">Hybrid Search &amp; Verified Citations (SQLite FTS5 + Chroma RRF)</text>
+    <text x="525" y="485" text-anchor="middle" font-size="9.8" fill="#334155">FTS5 BM25 (C++, Power BI) + Semantic Vector → Reciprocal Rank Fusion → Best Passage/App + Proofs</text>
+    <text x="525" y="499" text-anchor="middle" font-size="9.2" fill="#475569">EN/FR Criteria Parser · Distinguishes Production vs Academic vs Training vs Mention</text>
+
+    <rect x="262" y="518" width="526" height="46" rx="7" fill="#f8fafc" stroke="#64748b" stroke-width="1.2"/>
+    <text x="525" y="537" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0f172a">Audit &amp; Telemetry (SQLite)</text>
+    <text x="525" y="553" text-anchor="middle" font-size="9.5" fill="#475569">agent_runs · ai_action_log · llm_call_log · experiments · GET /agent/runs/{id} &amp; GET /agent/usage</text>
+
+    <!-- COLUMN 3: BACKEND & LLM GATEWAY -->
+    <rect x="855" y="15" width="255" height="310" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="1.8"/>
+    <text x="982" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Backend API</text>
+    <text x="982" y="54" text-anchor="middle" font-size="10" fill="#475569">FastAPI · PostgreSQL · AuditLog</text>
+
+    <rect x="870" y="72" width="225" height="66" rx="7" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <text x="982" y="92" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f172a">Auth &amp; Identity</text>
+    <text x="982" y="109" text-anchor="middle" font-size="9.5" fill="#334155">POST /auth/login · GET /auth/me</text>
+    <text x="982" y="124" text-anchor="middle" font-size="9.5" fill="#475569">JWT + is_active + role check</text>
+
+    <rect x="870" y="152" width="225" height="72" rx="7" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <text x="982" y="172" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f172a">Assignments &amp; Scope</text>
+    <text x="982" y="189" text-anchor="middle" font-size="9.5" fill="#334155">starts_at &lt;= now &lt; ends_at</text>
+    <text x="982" y="204" text-anchor="middle" font-size="9.5" fill="#475569">authorized_ids · /requests</text>
+    <text x="982" y="218" text-anchor="middle" font-size="9" fill="#64748b">Expired / out-of-scope returns 404</text>
+
+    <rect x="870" y="238" width="225" height="70" rx="7" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <text x="982" y="258" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f172a">Confirmed Writes &amp; Audit</text>
+    <text x="982" y="275" text-anchor="middle" font-size="9.5" fill="#334155">Schedules · Notifications · Import</text>
+    <text x="982" y="290" text-anchor="middle" font-size="9.5" fill="#475569">Logs "via ai" + confirming user</text>
+
+    <!-- LLM Gateway -->
+    <rect x="855" y="348" width="255" height="247" rx="10" fill="#f8fafc" stroke="#334155" stroke-width="1.8"/>
+    <text x="982" y="372" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0f172a">ETIC LLM Gateway</text>
+    <text x="982" y="389" text-anchor="middle" font-size="10" fill="#475569">ai-grid/Qwen/Qwen4-35B-A3B</text>
+
+    <rect x="870" y="406" width="225" height="172" rx="7" fill="#ffffff" stroke="#475569" stroke-width="1.5"/>
+    <text x="982" y="427" text-anchor="middle" font-size="10.8" font-weight="700" fill="#0f172a">app/llm.py Governance</text>
+    <text x="982" y="447" text-anchor="middle" font-size="9.5" fill="#334155">• Versioned prompts (*.vN.md)</text>
+    <text x="982" y="464" text-anchor="middle" font-size="9.5" fill="#334155">• registry.json + SHA-256 hashes</text>
+    <text x="982" y="481" text-anchor="middle" font-size="9.5" fill="#334155">• Cache keyed by prompt version</text>
+    <text x="982" y="498" text-anchor="middle" font-size="9.5" fill="#334155">• 25M token budget guard</text>
+    <text x="982" y="515" text-anchor="middle" font-size="9.5" fill="#334155">• Demo mode + warm-up cache</text>
+    <text x="982" y="532" text-anchor="middle" font-size="9.5" fill="#334155">• Pinned URL, no redirects</text>
+    <text x="982" y="553" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b91c1c">No raw keys or PII in logs</text>
+
+    <!-- ARROWS -->
+    <line x1="181" y1="104" x2="243" y2="88" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="181" y1="179" x2="243" y2="95" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="181" y1="254" x2="243" y2="105" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="181" y1="329" x2="243" y2="112" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="245" y1="450" x2="183" y2="440" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <path d="M 181 536 L 210 536 L 210 584 L 840 584 L 840 273 L 868 273" fill="none" stroke="#dc2626" stroke-width="1.8" marker-end="url(#arr-red)"/>
+    <line x1="805" y1="88" x2="868" y2="100" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="520" y1="185" x2="533" y2="210" stroke="#dc2626" stroke-width="1.5" marker-end="url(#arr-red)"/>
+    <path d="M 868 188 L 832 188 L 832 396 L 790 396" fill="none" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#arr-red)"/>
+    <line x1="422" y1="396" x2="440" y2="396" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <path d="M 422 406 L 432 406 L 432 440 L 616 440 L 616 406 L 624 406" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <line x1="707" y1="430" x2="707" y2="446" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <path d="M 788 315 L 818 315 L 818 430 L 868 430" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+    <path d="M 520 154 L 528 154 L 528 242 L 826 242 L 826 455 L 868 455" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arr)"/>
+  </svg>
+</div>
+
+<!-- PAGE 2: PROPOSE -> CONFIRM -> EXECUTE SEQUENCE -->
+<div class="page">
+  <div class="header">
+    <h1>2. Write Safety Flow: Propose → Confirm → Execute</h1>
+    <span class="sub">Example: Operational Assessor Withdraws → Internal Evaluator Reschedules Interviews</span>
+  </div>
+  <div class="legend">
+    <span><span class="dot" style="background:#ffedd5;border:1.5px solid #ea580c"></span>Operational Assessor (Orange)</span>
+    <span><span class="dot" style="background:#dbeafe;border:1.5px solid #2563eb"></span>Internal Evaluator / HR (Blue)</span>
+    <span><span class="dot" style="background:#fef2f2;border:1.5px dashed #dc2626"></span>Zero-Write Security Boundary</span>
+  </div>
+
+  <svg viewBox="0 0 1120 590" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="seq-arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+      </marker>
+      <marker id="seq-ret" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+      </marker>
+      <marker id="seq-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#dc2626"/>
+      </marker>
+    </defs>
+
+    <!-- Actor Boxes -->
+    <rect x="20" y="15" width="140" height="44" rx="7" fill="#ffedd5" stroke="#ea580c" stroke-width="2"/>
+    <text x="90" y="35" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7c2d12">Assessor</text>
+    <text x="90" y="50" text-anchor="middle" font-size="9.5" fill="#9a3412">(Mehdi — Orange)</text>
+
+    <rect x="185" y="15" width="150" height="44" rx="7" fill="#dbeafe" stroke="#2563eb" stroke-width="2"/>
+    <text x="260" y="35" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1e3a8a">Internal Evaluator</text>
+    <text x="260" y="50" text-anchor="middle" font-size="9.5" fill="#1e40af">(Blue)</text>
+
+    <rect x="365" y="15" width="140" height="44" rx="7" fill="#f8fafc" stroke="#475569" stroke-width="1.8"/>
+    <text x="435" y="35" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Frontend UI</text>
+    <text x="435" y="50" text-anchor="middle" font-size="9.5" fill="#475569">Chat &amp; Confirm Card</text>
+
+    <rect x="535" y="15" width="160" height="44" rx="7" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4,2"/>
+    <text x="615" y="35" text-anchor="middle" font-size="11.5" font-weight="700" fill="#7f1d1d">Guardrails &amp; Agent</text>
+    <text x="615" y="50" text-anchor="middle" font-size="9.5" fill="#991b1b">PENDING ACTION Store</text>
+
+    <rect x="725" y="15" width="160" height="44" rx="7" fill="#f1f5f9" stroke="#475569" stroke-width="1.8"/>
+    <text x="805" y="35" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">ETIC LLM Gateway</text>
+    <text x="805" y="50" text-anchor="middle" font-size="9.5" fill="#475569">Versioned Prompts</text>
+
+    <rect x="915" y="15" width="185" height="44" rx="7" fill="#f8fafc" stroke="#0f172a" stroke-width="2"/>
+    <text x="1007" y="35" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">Backend API &amp; DB</text>
+    <text x="1007" y="50" text-anchor="middle" font-size="9.5" fill="#475569">PostgreSQL · AuditLog · Email</text>
+
+    <!-- Lifelines -->
+    <line x1="90" y1="59" x2="90" y2="575" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,4"/>
+    <line x1="260" y1="59" x2="260" y2="575" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,4"/>
+    <line x1="435" y1="59" x2="435" y2="575" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,4"/>
+    <line x1="615" y1="59" x2="615" y2="575" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,4"/>
+    <line x1="805" y1="59" x2="805" y2="575" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,4"/>
+    <line x1="1007" y1="59" x2="1007" y2="575" stroke="#cbd5e1" stroke-width="1.5" stroke-dasharray="4,4"/>
+
+    <!-- Step 1 -->
+    <line x1="90" y1="90" x2="430" y2="90" stroke="#ea580c" stroke-width="1.8" marker-end="url(#seq-arr)"/>
+    <text x="260" y="83" text-anchor="middle" font-size="10.5" font-weight="600" fill="#7c2d12">1. Withdraws from 5 afternoon interviews</text>
+
+    <!-- Step 2 -->
+    <line x1="260" y1="125" x2="430" y2="125" stroke="#2563eb" stroke-width="1.8" marker-end="url(#seq-arr)"/>
+    <text x="345" y="118" text-anchor="middle" font-size="10.5" font-weight="600" fill="#1e3a8a">2. "Reschedule Mehdi's interviews"</text>
+
+    <!-- Step 3 -->
+    <line x1="435" y1="158" x2="610" y2="158" stroke="#334155" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+    <text x="522" y="151" text-anchor="middle" font-size="10" fill="#0f172a">3. POST /chat (Bearer Token)</text>
+
+    <!-- Step 4 -->
+    <line x1="615" y1="192" x2="1002" y2="192" stroke="#334155" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+    <text x="808" y="185" text-anchor="middle" font-size="10" fill="#0f172a">4. GET /auth/me + fetch affected slots &amp; backup assessor availability</text>
+
+    <!-- Step 5 -->
+    <line x1="1007" y1="224" x2="620" y2="224" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#seq-ret)"/>
+    <text x="812" y="217" text-anchor="middle" font-size="10" fill="#475569">5. Role = internal_evaluator + authorized schedule &amp; free slots</text>
+
+    <!-- Step 6 -->
+    <line x1="615" y1="258" x2="800" y2="258" stroke="#334155" stroke-width="1.6" marker-end="url(#seq-arr)"/>
+    <text x="707" y="251" text-anchor="middle" font-size="10" fill="#0f172a">6. Draft reschedule + FR/EN Prep msgs</text>
+
+    <!-- Step 7 -->
+    <line x1="805" y1="290" x2="620" y2="290" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#seq-ret)"/>
+    <text x="712" y="283" text-anchor="middle" font-size="10" fill="#475569">7. Structured plan &amp; candidate texts</text>
+
+    <!-- Step 8: Security Boundary Box -->
+    <rect x="520" y="308" width="190" height="44" rx="6" fill="#fef2f2" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5,3"/>
+    <text x="615" y="326" text-anchor="middle" font-size="10.2" font-weight="700" fill="#7f1d1d">8. Create PENDING ACTION</text>
+    <text x="615" y="342" text-anchor="middle" font-size="9.2" fill="#991b1b">TTL + Idempotency · 0 DB writes yet</text>
+
+    <!-- Step 9 -->
+    <line x1="615" y1="378" x2="440" y2="378" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#seq-ret)"/>
+    <text x="527" y="371" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">9. Stream SSE Confirmation Card</text>
+
+    <!-- Step 10 -->
+    <line x1="260" y1="416" x2="430" y2="416" stroke="#2563eb" stroke-width="2" marker-end="url(#seq-arr)"/>
+    <text x="345" y="409" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1e3a8a">10. Clicks "Confirm &amp; Notify"</text>
+
+    <!-- Step 11 -->
+    <line x1="435" y1="452" x2="1002" y2="452" stroke="#dc2626" stroke-width="2" marker-end="url(#seq-red)"/>
+    <text x="718" y="445" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991b1b">11. Execute confirmed action (pending_action_id + User Bearer Token)</text>
+
+    <!-- Step 12: Backend Execution Box -->
+    <rect x="910" y="468" width="195" height="58" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+    <text x="1007" y="486" text-anchor="middle" font-size="9.8" font-weight="700" fill="#1e3a8a">12. Atomic Backend Execution</text>
+    <text x="1007" y="502" text-anchor="middle" font-size="9" fill="#1e40af">Update slots · Cancel old reminders</text>
+    <text x="1007" y="516" text-anchor="middle" font-size="9" fill="#1e40af">Send 1 prep msg · Log "via ai" + user</text>
+
+    <!-- Step 13 -->
+    <line x1="1007" y1="552" x2="440" y2="552" stroke="#64748b" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#seq-ret)"/>
+    <text x="722" y="545" text-anchor="middle" font-size="10" font-weight="600" fill="#0f172a">13. Confirmed schedule &amp; notification receipts</text>
+  </svg>
+</div>
+
+</body>
+</html>

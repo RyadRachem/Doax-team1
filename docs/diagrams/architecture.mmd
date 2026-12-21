@@ -1,0 +1,19 @@
+flowchart TD
+  n0["Recruiter"]:::recruiter
+  n1["Internal evaluator"]:::evaluator
+  n2["Assessor"]:::assessor
+  n3["Evidence API"]:::agent
+  n4["Local retrieval"]:::service
+  n5["Verified answer"]:::agent
+  n6["Audit history"]:::service
+  n0 --> n3
+  n1 --> n3
+  n2 --> n3
+  n3 --> n4
+  n4 --> n5
+  n5 --> n6
+  classDef recruiter fill:#00785A,color:#fff,stroke:#00785A
+  classDef evaluator fill:#205EBA,color:#fff,stroke:#205EBA
+  classDef assessor fill:#BD520C,color:#fff,stroke:#BD520C
+  classDef agent fill:#504198,color:#fff,stroke:#504198
+  classDef service fill:#304461,color:#fff,stroke:#304461

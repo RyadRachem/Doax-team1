@@ -19,6 +19,31 @@ _KIND_LABELS = {
 }
 
 
+def clean_time_window(params: dict) -> tuple[dict, str | None]:
+    """date (AAAA-MM-JJ) + start_time / end_time (HH:MM, whole working day by default)."""
+    params = dict(params)
+    params.setdefault("start_time", "09:00")
+    params.setdefault("end_time", "17:00")
+    try:
+        day = date.fromisoformat(str(params["date"])) if params.get("date") else None
+        start = time.fromisoformat(str(params["start_time"]))
+        end = time.fromisoformat(str(params["end_time"]))
+    except ValueError:
+        return params, "Date ou heure illisible : utilisez AAAA-MM-JJ et HH:MM."
+    if end <= start:
+        return params, "L'heure de fin doit être après l'heure de début."
+    if day:
+        params["date"] = day.isoformat()
+    params["start_time"], params["end_time"] = start.strftime("%H:%M"), end.strftime("%H:%M")
+    return params, None
+
+
+def time_window(params: dict) -> tuple[datetime, datetime]:
+    day = date.fromisoformat(params["date"])
+    return (datetime.combine(day, time.fromisoformat(params["start_time"])),
+            datetime.combine(day, time.fromisoformat(params["end_time"])))
+
+
 def fmt_slot(snapshot: InterviewSnapshot) -> str:
     s = snapshot.start
     return f"{_DAYS[s.weekday()]} {s:%d/%m %H:%M} · {', '.join(snapshot.assessor_names)}"
@@ -37,21 +62,7 @@ class RescheduleAfterWithdrawal(ActionSpec):
     }
 
     def clean(self, params: dict) -> tuple[dict, str | None]:
-        params = dict(params)
-        params.setdefault("start_time", "09:00")
-        params.setdefault("end_time", "17:00")
-        try:
-            day = date.fromisoformat(str(params["date"])) if params.get("date") else None
-            start = time.fromisoformat(str(params["start_time"]))
-            end = time.fromisoformat(str(params["end_time"]))
-        except ValueError:
-            return params, "Date ou heure illisible : utilisez AAAA-MM-JJ et HH:MM."
-        if end <= start:
-            return params, "L'heure de fin doit être après l'heure de début."
-        if day:
-            params["date"] = day.isoformat()
-        params["start_time"], params["end_time"] = start.strftime("%H:%M"), end.strftime("%H:%M")
-        return params, None
+        return clean_time_window(params)
 
     def _plan(self, params: dict, user: UserContext, backend: BackendClient):
         matches = find_assessors_by_name(params["assessor"], backend, user)

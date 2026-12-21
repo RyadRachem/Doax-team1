@@ -117,3 +117,31 @@ class InterviewTemplate(BaseModel):
     duration_minutes: int = 60
     interview_type: str = "technique"
     max_per_assessor_per_day: int = 3
+
+
+# ---- applications and evaluation forms (chat actions) ----
+
+APPLICATION_STATUSES = {"new", "in_review", "shortlisted", "rejected"}
+
+
+class Application(BaseModel):
+    """An application as the recruiter sees it in the list (no contact details)."""
+
+    application_id: str
+    recruitment_id: str
+    candidate_label: str
+    candidate_language: str = "fr"
+    status: str = "new"           # new | in_review | shortlisted | rejected
+    skills: list[str] = Field(default_factory=list)
+    version: int = 1
+
+
+class MissingEvaluation(BaseModel):
+    """A finished interview whose evaluation form an assessor has not submitted yet."""
+
+    interview_id: str
+    recruitment_id: str
+    candidate_label: str
+    assessor_id: str
+    criteria: list[str]
+    ended_at: datetime

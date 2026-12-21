@@ -174,6 +174,38 @@ SHORTLISTS = {
     "REC-2026-021": [],
 }
 
+# Applications (recruiter decisions: shortlist / reject). APP-211..215 are the shortlist above.
+APPLICATIONS = [
+    *({"application_id": c["application_id"], "recruitment_id": "REC-2026-024", "candidate_label": c["candidate_label"],
+       "candidate_language": c["language"], "status": "shortlisted", "skills": c["skills"], "version": 1}
+      for c in SHORTLISTS["REC-2026-024"]),
+    {"application_id": "APP-216", "recruitment_id": "REC-2026-024", "candidate_label": "Candidat N",
+     "candidate_language": "fr", "status": "new", "skills": ["Python", "Django", "PostgreSQL"], "version": 1},
+    {"application_id": "APP-217", "recruitment_id": "REC-2026-024", "candidate_label": "Candidat O",
+     "candidate_language": "en", "status": "in_review", "skills": ["Java", "Spring"], "version": 1},
+    {"application_id": "APP-218", "recruitment_id": "REC-2026-024", "candidate_label": "Candidat P",
+     "candidate_language": "fr", "status": "rejected", "skills": ["PHP"], "version": 2},
+    {"application_id": "APP-221", "recruitment_id": "REC-2026-021", "candidate_label": "Candidat Q",
+     "candidate_language": "fr", "status": "new", "skills": ["SQL", "Power BI"], "version": 1},
+]
+
+
+def build_missing_evaluations(monday: date) -> list[dict]:
+    """Interviews of the previous week whose evaluation form is still missing (evaluator reminders)."""
+    thu = monday - timedelta(days=11)  # always in the past: next_monday is 1-7 days ahead of today
+    wed = monday - timedelta(days=12)
+    return [
+        {"interview_id": "INT-090", "recruitment_id": "REC-2026-024", "candidate_label": "Candidat X",
+         "assessor_id": "asr-mehdi", "criteria": ["Architecture"], "ended_at": _at(wed, 11)},
+        {"interview_id": "INT-091", "recruitment_id": "REC-2026-024", "candidate_label": "Candidat Y",
+         "assessor_id": "asr-mehdi", "criteria": ["Architecture"], "ended_at": _at(thu, 15)},
+        {"interview_id": "INT-091", "recruitment_id": "REC-2026-024", "candidate_label": "Candidat Y",
+         "assessor_id": "asr-samia", "criteria": ["Communication"], "ended_at": _at(thu, 15)},
+        {"interview_id": "INT-092", "recruitment_id": "REC-2026-021", "candidate_label": "Candidat Z",
+         "assessor_id": "asr-yacine", "criteria": ["Python"], "ended_at": _at(thu, 10)},
+    ]
+
+
 # Fixed public holidays (MM-DD). Religious holidays move every year: the backend should provide the real list.
 CLOSED_DAYS = ["01-01", "01-12", "05-01", "07-05", "11-01"]
 

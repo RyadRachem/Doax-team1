@@ -1,7 +1,8 @@
 """Action: organise the interviews of a recruitment's shortlist (CDC example for agentic orchestration).
 
-Started from the orchestrator's own entry point (not from the chat). This class connects the engine to the
-approval card:
+Started from the orchestrator's own entry point (POST /orchestrations) or handed off by the chat assistant
+(tool prepare_schedule_shortlist). Either way the same approval card comes back. This class connects the engine to
+the approval card:
   prepare  = the team of agents plans until the pause -> approval card
              (if the agents do not reach a valid plan, the code planner takes over: the trace says so)
   confirm  = the validator checks the plan again with fresh data (problem -> "stale") -> resume after approval
@@ -30,7 +31,7 @@ class ScheduleShortlist(ActionSpec):
     allowed_roles = {Role.internal_evaluator, Role.recruiter}
     required = ["recruitment"]
     slot_descriptions = {"recruitment": "le recrutement concerné (intitulé du poste ou référence)"}
-    chat_enabled = False  # the orchestrator has its own entry point
+    # also offered to the chat: the internal evaluator can ask the assistant (CDC example)
 
     def __init__(self, engine: Engine, today: Callable[[], date] = date.today, primary: str | None = None):
         self.engine = engine

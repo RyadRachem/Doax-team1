@@ -19,7 +19,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from pydantic import BaseModel, Field, ValidationError
 
 from app.core.exceptions import LLMUnavailableError
-from app.core.llm import clean_reply, get_chat_model
+from app.core.llm import clean_reply, get_agent_model
 from app.core.permissions import Role, UserContext
 from app.guardrails.access import find_assessors_by_name, visible_interviews
 from app.guardrails.injection import looks_like_injection, wrap_untrusted
@@ -73,6 +73,8 @@ class PrepareScheduleShortlistArgs(BaseModel):
                                                            "l'utilisateur la précise")
     with_kits: bool | None = Field(None, description="false seulement si l'utilisateur ne veut pas de kits "
                                                      "d'entretien")
+    instruction: str | None = Field(None, description="Contraintes dites par l'utilisateur, recopiées telles "
+                                                      "quelles (ex. « évite Mehdi », « plutôt le matin »)")
 
 
 class MessageRecipient(BaseModel):
@@ -95,6 +97,32 @@ class PrepareCandidateMessageArgs(BaseModel):
     missing_items: str | None = Field(None, description="Documents manquants, seulement pour missing_documents")
 
 
+class PrepareUnavailabilityArgs(BaseModel):
+    date: str | None = Field(None, description="Jour d'indisponibilité, AAAA-MM-JJ")
+    start_time: str | None = Field(None, description="Début HH:MM (09:00 par défaut)")
+    end_time: str | None = Field(None, description="Fin HH:MM (17:00 par défaut)")
+    reason: str | None = Field(None, description="Motif, tel que dit par l'utilisateur")
+
+
+class PrepareReplaceAssessorArgs(BaseModel):
+    candidate: str | None = Field(None, description="Candidat (ex. Candidat A) ou identifiant de l'entretien")
+    current_assessor: str | None = Field(None, description="Évaluateur à remplacer, si le jury en compte plusieurs")
+    new_assessor: str | None = Field(None, description="Prénom du nouvel évaluateur")
+    reason: str | None = Field(None, description="Motif du changement, tel que dit par l'utilisateur")
+
+
+class PrepareRemindersArgs(BaseModel):
+    assessor: str | None = Field(None, description="Seulement cet évaluateur (facultatif)")
+    recruitment: str | None = Field(None, description="Seulement ce recrutement (facultatif)")
+
+
+class PrepareDecisionArgs(BaseModel):
+    candidate: str | None = Field(None, description="Candidat (ex. Candidat N) ou identifiant de candidature")
+    decision: str | None = Field(None, description="présélectionner ou rejeter")
+    reason: str | None = Field(None, description="Motif lié aux compétences ou au poste, tel que dit par "
+                                                 "l'utilisateur")
+
+
 class ListRecruitmentsArgs(BaseModel):
     pass
 
@@ -107,6 +135,10 @@ PREPARE_ARGS: dict[str, type[BaseModel]] = {
     "reschedule_after_withdrawal": PrepareRescheduleArgs,
     "schedule_shortlist": PrepareScheduleShortlistArgs,
     "draft_candidate_message": PrepareCandidateMessageArgs,
+    "declare_unavailability": PrepareUnavailabilityArgs,
+    "replace_assessor": PrepareReplaceAssessorArgs,
+    "remind_missing_evaluations": PrepareRemindersArgs,
+    "decide_application": PrepareDecisionArgs,
 }
 PREPARE_HELP = {
     "reschedule_after_withdrawal": (
@@ -114,14 +146,26 @@ PREPARE_HELP = {
         "remplaçant qualifié au même créneau, sinon créneau proche, sinon demande au candidat. "
         "Affiche une carte de confirmation. Peut être appelé avec des informations partielles."),
     "schedule_shortlist": (
-        "Organise (sans rien créer) les entretiens des candidats shortlistés d'un recrutement : trouve les "
-        "évaluateurs qualifiés, vérifie les disponibilités, propose un planning et cherche une alternative si "
+        "Lance l'orchestrateur (équipe d'agents) et organise (sans rien créer) les entretiens des candidats "
+        "shortlistés d'un recrutement : trouve les évaluateurs qualifiés, vérifie les disponibilités, propose un planning et cherche une alternative si "
         "besoin. Affiche une carte de validation ; après validation, les entretiens sont créés et un kit de "
         "questions est préparé par candidat."),
     "draft_candidate_message": (
         "Prépare (sans rien envoyer) des messages aux candidats, en français ou en anglais selon la langue de "
         "leur CV : présélection, refus, sélection, invitation ou changement d'entretien, documents manquants. "
         "Affiche un aperçu à confirmer ; rien n'est envoyé avant la confirmation."),
+    "declare_unavailability": (
+        "Prépare la déclaration d'indisponibilité de l'utilisateur (lui-même seulement) : liste ses entretiens "
+        "concernés ; après confirmation, l'évaluateur interne est prévenu pour les reprogrammer."),
+    "replace_assessor": (
+        "Prépare le remplacement d'un évaluateur sur un entretien à venir : vérifie que le nouveau évalue les mêmes "
+        "critères et qu'il est libre. Affiche une carte de confirmation."),
+    "remind_missing_evaluations": (
+        "Prépare les rappels aux évaluateurs qui n'ont pas rendu leurs fiches d'évaluation (un rappel par "
+        "évaluateur). Peut être appelé sans aucun argument."),
+    "decide_application": (
+        "Prépare la présélection ou le rejet d'une candidature avec son motif (tracé). Ne prévient pas le "
+        "candidat : son message se prépare ensuite avec prepare_draft_candidate_message."),
 }
 
 
@@ -140,7 +184,7 @@ class Tool:
 
 class ChatAgent:
     def __init__(self, conversations: ConversationStore, actions: ActionService, backend: BackendClient,
-                 model_factory=get_chat_model, limits: AgentLimits = AgentLimits(),
+                 model_factory=get_agent_model, limits: AgentLimits = AgentLimits(),
                  today: Callable[[], date] = date.today, kit_store: KitStore | None = None):
         self.conversations = conversations
         self.actions = actions

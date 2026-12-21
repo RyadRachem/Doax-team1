@@ -73,6 +73,16 @@ CREATE TABLE IF NOT EXISTS mock_idempotency (
     result  TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS mock_unavailability (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    assessor_id  TEXT NOT NULL,
+    payload      TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mock_applications (
+    application_id  TEXT PRIMARY KEY,
+    payload         TEXT NOT NULL
+);
+
 -- Stand-in for the backend until its hiring-request API exists.
 CREATE TABLE IF NOT EXISTS mock_hiring_requests (
     request_id  TEXT PRIMARY KEY,

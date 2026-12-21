@@ -17,7 +17,7 @@ from typing import Literal, Protocol
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field
 
-from app.core.llm import clean_reply, get_chat_model
+from app.core.llm import clean_reply, get_agent_model
 from app.guardrails.injection import DATA_RULE, wrap_untrusted
 from app.manager.draft import normalize
 from app.schemas.scheduling import ShortlistedCandidate
@@ -95,7 +95,7 @@ def kit_messages(candidate: ShortlistedCandidate, criteria: list[str], job_title
 
 
 class LLMKitWriter:
-    def __init__(self, model_factory: Callable = get_chat_model):
+    def __init__(self, model_factory: Callable = get_agent_model):
         self.model_factory = model_factory
 
     def write(self, candidate: ShortlistedCandidate, criteria: list[str], job_title: str) -> KitDraft:

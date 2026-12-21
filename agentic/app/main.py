@@ -8,7 +8,7 @@ from app.agents.kit_agent import KitAgent
 from app.api import assistant, hr, manager, orchestration
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
-from app.core.llm import get_chat_model
+from app.core.llm import get_agent_model
 from app.database.connection import init_db
 from app.manager.interview import AssistantLLM, GroqAssistantLLM, RequestAssistant
 from app.memory.conversations import ConversationStore
@@ -38,7 +38,7 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
     if backend is None:
         backend = (MockBackendClient(settings.sqlite_path) if settings.backend_mode == "mock"
                    else HttpBackendClient(settings.backend_base_url))
-    model_factory = chat_model_factory or get_chat_model
+    model_factory = chat_model_factory or get_agent_model  # tool calling
 
     app = FastAPI(title="Doxa agentic service", version="0.4.0")
     conversations = ConversationStore(settings.sqlite_path)

@@ -98,6 +98,29 @@ def get_chat_model(*, prompt_name: str = "request_clarifier",
     )
 
 
+def get_agent_model() -> BaseChatModel:
+    """Native chat model with tool calling, for the agents (chat assistant, orchestrator team, interview kits).
+
+    UnifiedGatewayChatModel above flattens messages into one prompt and has no tool calling: right for single-shot
+    calls, but a tool-loop agent needs real tool calls and its own system prompt. Same key, gateway and model.
+    """
+    settings = get_settings()
+    if not settings.api_key:
+        raise LLMUnavailableError("No API key: set LLM_API_KEY in agentic/.env.")
+    # max_retries makes the client back off and retry on rate limits (HTTP 429) and timeouts.
+    common = dict(api_key=settings.api_key, model=settings.model_name, temperature=settings.llm_temperature,
+                  max_retries=settings.llm_max_retries, timeout=settings.llm_timeout_seconds)
+    if settings.llm_provider == "openai_compatible":
+        if not settings.llm_base_url:
+            raise LLMUnavailableError("LLM_BASE_URL is not set: add the provider's address to agentic/.env.")
+        from langchain_openai import ChatOpenAI  # imported here so tests run without any provider
+
+        return ChatOpenAI(base_url=settings.llm_base_url, **common)
+    from langchain_groq import ChatGroq
+
+    return ChatGroq(**common)
+
+
 _THINKING = re.compile(r"<think>.*?</think>", re.DOTALL)
 
 

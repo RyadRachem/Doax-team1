@@ -17,11 +17,13 @@ from app.database.connection import connect
 from app.scheduling.conflicts import find_conflicts
 from app.schemas.recruitment import SubmittedRequest
 from app.schemas.scheduling import (
+    Application,
     Assessor,
     CandidatePreference,
     ChangeKind,
     Interview,
     InterviewTemplate,
+    MissingEvaluation,
     RescheduleChange,
     ShortlistedCandidate,
     Unavailability,
@@ -51,6 +53,15 @@ class BackendClient(Protocol):
     def get_past_evaluations(self, user: UserContext) -> dict[str, dict[str, int]]: ...
     def create_interviews(self, user: UserContext, interviews: list[Interview], idempotency_key: str) -> dict: ...
     def send_candidate_messages(self, user: UserContext, messages: list[dict], idempotency_key: str) -> dict: ...
+    # assessor unavailability, application decisions, evaluation forms
+    def declare_unavailability(self, user: UserContext, block: Unavailability, interview_ids: list[str],
+                               idempotency_key: str) -> dict: ...
+    def get_applications(self, user: UserContext, recruitment_id: str) -> list[Application]: ...
+    def decide_application(self, user: UserContext, application_id: str, decision: str, reason: str,
+                           expected_version: int, idempotency_key: str) -> dict: ...
+    def get_missing_evaluations(self, user: UserContext) -> list[MissingEvaluation]: ...
+    def send_evaluation_reminders(self, user: UserContext, items: list[MissingEvaluation],
+                                  idempotency_key: str) -> dict: ...
 
 
 class MockBackendClient:
@@ -63,6 +74,9 @@ class MockBackendClient:
             if db.execute("SELECT COUNT(*) FROM mock_interviews").fetchone()[0] == 0:
                 db.executemany("INSERT INTO mock_interviews (interview_id, payload) VALUES (?, ?)",
                                [(i["interview_id"], json.dumps(i)) for i in mock_data.build_interviews(self.monday)])
+            if db.execute("SELECT COUNT(*) FROM mock_applications").fetchone()[0] == 0:
+                db.executemany("INSERT INTO mock_applications (application_id, payload) VALUES (?, ?)",
+                               [(a["application_id"], json.dumps(a)) for a in mock_data.APPLICATIONS])
 
     # ---- hiring requests ----
 
@@ -119,7 +133,9 @@ class MockBackendClient:
         return [Interview.model_validate(json.loads(r["payload"])) for r in rows]
 
     def get_unavailability(self, user: UserContext) -> list[Unavailability]:
-        return [Unavailability.model_validate(u) for u in mock_data.build_unavailability(self.monday)]
+        with connect(self.db_path) as db:
+            declared = [json.loads(r["payload"]) for r in db.execute("SELECT payload FROM mock_unavailability")]
+        return [Unavailability.model_validate(u) for u in mock_data.build_unavailability(self.monday) + declared]
 
     def get_candidate_preferences(self, user: UserContext) -> dict[str, CandidatePreference]:
         prefs = [CandidatePreference.model_validate(p) for p in mock_data.CANDIDATE_PREFERENCES]
@@ -191,7 +207,14 @@ class MockBackendClient:
 
     def get_shortlist(self, user: UserContext, recruitment_id: str) -> list[ShortlistedCandidate]:
         self._check_assigned(user, recruitment_id)
-        return [ShortlistedCandidate.model_validate(c) for c in mock_data.SHORTLISTS.get(recruitment_id, [])]
+        shortlisted = [a for a in self.get_applications(user, recruitment_id) if a.status == "shortlisted"]
+        details = {c["application_id"]: c for c in mock_data.SHORTLISTS.get(recruitment_id, [])}
+        known = [ShortlistedCandidate.model_validate(details[a.application_id]) for a in shortlisted
+                 if a.application_id in details]
+        added = [ShortlistedCandidate(application_id=a.application_id, candidate_label=a.candidate_label,
+                                      language=a.candidate_language, rank=len(details) + n, skills=a.skills)
+                 for n, a in enumerate((a for a in shortlisted if a.application_id not in details), 1)]
+        return sorted(known, key=lambda c: c.rank) + added
 
     def get_interview_template(self, user: UserContext, recruitment_id: str) -> InterviewTemplate:
         self._check_assigned(user, recruitment_id)
@@ -267,6 +290,99 @@ class MockBackendClient:
             db.execute("INSERT INTO mock_idempotency (key, result) VALUES (?, ?)",
                        (idempotency_key, json.dumps(result)))
             return result
+
+    # ---- assessor unavailability, application decisions, evaluation forms ----
+
+    def _staff_for(self, recruitment_id: str) -> list[str]:
+        """Who handles a recruitment: its internal evaluators, else its recruiters."""
+        assigned = [u for u, recs in mock_data.ASSIGNMENTS.items() if recruitment_id in recs]
+        evaluators = [u for u in assigned if mock_data.USERS.get(u, {}).get("role") == "internal_evaluator"]
+        return evaluators or [u for u in assigned if mock_data.USERS.get(u, {}).get("role") == "recruiter"]
+
+    def _done(self, db, key: str) -> dict | None:
+        row = db.execute("SELECT result FROM mock_idempotency WHERE key = ?", (key,)).fetchone()
+        return json.loads(row["result"]) if row else None
+
+    def _finish(self, db, key: str, result: dict, notifications: list[tuple[str, str, dict]]) -> dict:
+        for recipient, kind, payload in notifications:
+            db.execute("INSERT INTO mock_notifications (idempotency_key, recipient, kind, payload) VALUES (?, ?, ?, ?)",
+                       (key, recipient, kind, json.dumps(payload, ensure_ascii=False)))
+        db.execute("INSERT INTO mock_idempotency (key, result) VALUES (?, ?)", (key, json.dumps(result)))
+        return result
+
+    def declare_unavailability(self, user: UserContext, block: Unavailability, interview_ids: list[str],
+                               idempotency_key: str) -> dict:
+        """An assessor blocks a period for THEMSELF. The staff of each affected recruitment is told to reschedule."""
+        if user.role != Role.assessor or block.assessor_id != user.user_id:
+            raise PermissionDeniedError("Un évaluateur ne peut déclarer que sa propre indisponibilité.")
+        with connect(self.db_path) as db:
+            if done := self._done(db, idempotency_key):
+                return done
+            rows = db.execute("SELECT payload FROM mock_interviews").fetchall()
+            interviews = {i.interview_id: i for i in (Interview.model_validate(json.loads(r["payload"])) for r in rows)}
+            per_staff = defaultdict(list)
+            for iid in interview_ids:
+                interview = interviews.get(iid)
+                if interview is None or not any(s.assessor_id == user.user_id for s in interview.assessors):
+                    raise StaleDataError("Vos entretiens ont changé entre-temps.")
+                for staff in self._staff_for(interview.recruitment_id):
+                    per_staff[staff].append(iid)
+            db.execute("INSERT INTO mock_unavailability (assessor_id, payload) VALUES (?, ?)",
+                       (user.user_id, block.model_dump_json()))
+            payload = {"assessor_id": user.user_id, "start": block.start.isoformat(), "end": block.end.isoformat(),
+                       "reason": block.reason}
+            notes = [(staff, "assessor_unavailable", {**payload, "interview_ids": ids}) for staff, ids in per_staff.items()]
+            return self._finish(db, idempotency_key, {"recorded": True, "notified": sorted(per_staff)}, notes)
+
+    def _applications(self, db) -> dict[str, Application]:
+        rows = db.execute("SELECT payload FROM mock_applications").fetchall()
+        return {a.application_id: a for a in (Application.model_validate(json.loads(r["payload"])) for r in rows)}
+
+    def get_applications(self, user: UserContext, recruitment_id: str) -> list[Application]:
+        self._check_assigned(user, recruitment_id)
+        with connect(self.db_path) as db:
+            apps = self._applications(db)
+        return sorted((a for a in apps.values() if a.recruitment_id == recruitment_id), key=lambda a: a.application_id)
+
+    def decide_application(self, user: UserContext, application_id: str, decision: str, reason: str,
+                           expected_version: int, idempotency_key: str) -> dict:
+        if decision not in ("shortlisted", "rejected"):
+            raise PermissionDeniedError("Décision inconnue.")
+        with connect(self.db_path) as db:
+            if done := self._done(db, idempotency_key):
+                return done
+            app = self._applications(db).get(application_id)
+            if app is None or app.recruitment_id not in self.get_assignments(user):
+                raise NotFoundError("Candidature introuvable.")
+            if app.version != expected_version:
+                raise StaleDataError("La candidature a été modifiée entre-temps.")
+            before = app.status
+            app.status, app.version = decision, app.version + 1
+            db.execute("UPDATE mock_applications SET payload = ? WHERE application_id = ?",
+                       (app.model_dump_json(), application_id))
+            result = {"application_id": application_id, "before": before, "after": decision, "version": app.version,
+                      "reason": reason, "decided_by": user.user_id, "via": "ai"}
+            return self._finish(db, idempotency_key, result, [])  # the candidate is told separately
+
+    def get_missing_evaluations(self, user: UserContext) -> list[MissingEvaluation]:
+        allowed = self.get_assignments(user)
+        return [MissingEvaluation.model_validate(m) for m in mock_data.build_missing_evaluations(self.monday)
+                if m["recruitment_id"] in allowed]
+
+    def send_evaluation_reminders(self, user: UserContext, items: list[MissingEvaluation],
+                                  idempotency_key: str) -> dict:
+        """One reminder per assessor, listing all their missing forms."""
+        allowed = self.get_assignments(user)
+        if any(i.recruitment_id not in allowed for i in items):
+            raise NotFoundError("Entretien introuvable.")
+        per_assessor = defaultdict(list)
+        for item in items:
+            per_assessor[item.assessor_id].append(item.interview_id)
+        with connect(self.db_path) as db:
+            if done := self._done(db, idempotency_key):
+                return done
+            notes = [(a, "evaluation_form_reminder", {"interview_ids": ids}) for a, ids in per_assessor.items()]
+            return self._finish(db, idempotency_key, {"reminded": sorted(per_assessor)}, notes)
 
 
 class HttpBackendClient:
@@ -355,3 +471,28 @@ class HttpBackendClient:
     def send_candidate_messages(self, user: UserContext, messages: list[dict], idempotency_key: str) -> dict:
         return self._request(user, "POST", "/api/notifications/send", headers={"Idempotency-Key": idempotency_key},
                              json={"messages": messages})
+
+    def declare_unavailability(self, user: UserContext, block: Unavailability, interview_ids: list[str],
+                               idempotency_key: str) -> dict:
+        return self._request(user, "POST", "/api/assessors/me/unavailability",
+                             headers={"Idempotency-Key": idempotency_key},
+                             json={**block.model_dump(mode="json"), "affected_interview_ids": interview_ids})
+
+    def get_applications(self, user: UserContext, recruitment_id: str) -> list[Application]:
+        return [Application.model_validate(a) for a in
+                self._request(user, "GET", f"/api/recruitments/{recruitment_id}/applications")]
+
+    def decide_application(self, user: UserContext, application_id: str, decision: str, reason: str,
+                           expected_version: int, idempotency_key: str) -> dict:
+        return self._request(user, "POST", f"/api/applications/{application_id}/decision",
+                             headers={"Idempotency-Key": idempotency_key},
+                             json={"decision": decision, "reason": reason, "expected_version": expected_version})
+
+    def get_missing_evaluations(self, user: UserContext) -> list[MissingEvaluation]:
+        return [MissingEvaluation.model_validate(m) for m in self._request(user, "GET", "/api/evaluations/missing")]
+
+    def send_evaluation_reminders(self, user: UserContext, items: list[MissingEvaluation],
+                                  idempotency_key: str) -> dict:
+        return self._request(user, "POST", "/api/evaluations/reminders", headers={"Idempotency-Key": idempotency_key},
+                             json={"items": [{"interview_id": i.interview_id, "assessor_id": i.assessor_id}
+                                             for i in items]})

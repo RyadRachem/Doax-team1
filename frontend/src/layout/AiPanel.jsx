@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
-  ArrowUp,
+  ArrowRight,
   CalendarClock,
   CheckCircle2,
   FileSearch,
@@ -20,7 +20,7 @@ import {
   sendAssistantPrompt,
 } from '../services/assistant.js';
 import { confirmAiProposal } from '../services/recruitmentService.js';
-import { CirclesMark } from '../components/CirclesMark.jsx';
+import { RecruliaMark } from '../components/RecruliaMark.jsx';
 import { Button } from '../components/Button.jsx';
 import { StatusBadge } from '../components/StatusBadge.jsx';
 import { useToast } from '../components/useToast.js';
@@ -356,7 +356,22 @@ function CvPreview({ candidate, onClose }) {
 /* Panneau assistant                                                          */
 /* -------------------------------------------------------------------------- */
 
-export function AiPanel({ isOpen, onClose }) {
+function ChatbotLauncherIcon() {
+  return (
+    <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path
+        d="M14 3.5C7.925 3.5 3 7.75 3 13c0 2.34.97 4.48 2.58 6.13L4.4 23.6a.75.75 0 0 0 1.03.87l4.38-1.93c1.3.42 2.71.66 4.19.66 6.075 0 11-4.25 11-9.5S20.075 3.5 14 3.5Z"
+        fill="#FFFFFF"
+      />
+      <path
+        d="M14 7.7l1.05 3.15L18.2 11.9l-3.15 1.05L14 16.1l-1.05-3.15L9.8 11.9l3.15-1.05L14 7.7Z"
+        fill="#090623"
+      />
+    </svg>
+  );
+}
+
+export function AiPanel({ isOpen, onToggle, onClose }) {
   const { user } = useAuth();
   const { showToast } = useToast();
   const roleMeta = getRoleMeta(user?.role);
@@ -390,7 +405,7 @@ export function AiPanel({ isOpen, onClose }) {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose, selectedCv]);
 
-  if (!isOpen || !roleMeta?.hasAiPanel) {
+  if (!roleMeta?.hasAiPanel) {
     return null;
   }
 
@@ -533,104 +548,119 @@ export function AiPanel({ isOpen, onClose }) {
 
   return (
     <>
-      <div className="rc-ai-backdrop" onClick={onClose} aria-hidden="true" />
+      {isOpen ? (
+        <>
+          <div className="rc-ai-backdrop" onClick={onClose} aria-hidden="true" />
 
-      <aside id="rc-ai-panel" className="rc-ai-panel" aria-label="Assistant IA Recrutia">
-        <div className="rc-ai-panel__head">
-          <div className="rc-ai-panel__head-title">
-            <h2 className="rc-h2">Assistant Recrutia</h2>
-          </div>
-          <div className="rc-ai-panel__head-actions">
-            {messages.length > 0 ? (
-              <button
-                type="button"
-                className="rc-ai-panel__icon-btn"
-                onClick={() => {
-                  setMessages([]);
-                  setSelectedCv(null);
-                }}
-                aria-label="Nouvelle conversation"
-                title="Nouvelle conversation"
-              >
-                <RotateCcw size={18} aria-hidden="true" />
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="rc-ai-panel__icon-btn"
-              onClick={onClose}
-              aria-label="Fermer l'assistant IA"
-            >
-              <X size={20} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-
-        <div className="rc-ai-panel__body">
-          {messages.length === 0 && !isThinking ? (
-            <div className="rc-ai-panel__empty">
-              <CirclesMark size={96} />
-              <h3 className="rc-ai-panel__empty-title">Comment puis-je vous aider ?</h3>
-              <p className="rc-small">
-                {roleMeta.aiStarterTitle} — je prépare, vous confirmez. Je n’approuve, n’enregistre ni ne
-                soumets jamais à votre place.
-              </p>
-              <div className="rc-ai-panel__starters">
-                {roleMeta.aiStarters.map((starter) => (
+          <aside id="rc-ai-panel" className="rc-ai-panel" aria-label="Assistant IA Recrulia">
+            <div className="rc-ai-panel__head rc-on-navy" data-surface="navy">
+              <div className="rc-ai-panel__head-title">
+                <h2 className="rc-ai-panel__title">Assistant Recrulia</h2>
+              </div>
+              <div className="rc-ai-panel__head-actions">
+                {messages.length > 0 ? (
                   <button
-                    key={starter}
                     type="button"
-                    className="rc-ai-panel__starter-chip"
-                    onClick={() => submitPrompt(starter)}
+                    className="rc-ai-panel__icon-btn"
+                    onClick={() => {
+                      setMessages([]);
+                      setSelectedCv(null);
+                    }}
+                    aria-label="Nouvelle conversation"
+                    title="Nouvelle conversation"
                   >
-                    {starter}
+                    <RotateCcw size={17} aria-hidden="true" />
                   </button>
-                ))}
+                ) : null}
+                <button
+                  type="button"
+                  className="rc-ai-panel__icon-btn"
+                  onClick={onClose}
+                  aria-label="Fermer l'assistant IA"
+                >
+                  <X size={18} aria-hidden="true" />
+                </button>
               </div>
             </div>
-          ) : (
-            <div className="rc-ai-panel__messages" aria-live="polite">
-              {messages.map(renderMessage)}
 
-              {isThinking ? (
-                <div className="rc-ai-thinking" aria-label="Analyse en cours">
-                  <span className="rc-ai-thinking__dot" />
-                  <span className="rc-ai-thinking__dot" />
-                  <span className="rc-ai-thinking__dot" />
-                  <span className="rc-small">Analyse en cours…</span>
+            <div className="rc-ai-panel__body">
+              {messages.length === 0 && !isThinking ? (
+                <div className="rc-ai-panel__empty">
+                  <RecruliaMark size={52} />
+                  <h3 className="rc-ai-panel__empty-title">Bonjour ! Comment puis-je aider ?</h3>
+                  <p className="rc-small">
+                    {roleMeta.aiStarterTitle} — je prépare, vous confirmez.
+                  </p>
+                  <div className="rc-ai-panel__starters">
+                    {roleMeta.aiStarters.map((starter) => (
+                      <button
+                        key={starter}
+                        type="button"
+                        className="rc-ai-panel__starter-chip"
+                        onClick={() => submitPrompt(starter)}
+                      >
+                        {starter}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              ) : null}
+              ) : (
+                <div className="rc-ai-panel__messages" aria-live="polite">
+                  {messages.map(renderMessage)}
 
-              <div ref={listEndRef} />
+                  {isThinking ? (
+                    <div className="rc-ai-thinking" aria-label="Analyse en cours">
+                      <span className="rc-ai-thinking__dot" />
+                      <span className="rc-ai-thinking__dot" />
+                      <span className="rc-ai-thinking__dot" />
+                      <span className="rc-small">Analyse en cours…</span>
+                    </div>
+                  ) : null}
+
+                  <div ref={listEndRef} />
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {selectedCv ? <CvPreview candidate={selectedCv} onClose={() => setSelectedCv(null)} /> : null}
+            {selectedCv ? <CvPreview candidate={selectedCv} onClose={() => setSelectedCv(null)} /> : null}
 
-        <form className="rc-ai-composer rc-on-navy" data-surface="navy" onSubmit={handleFormSubmit}>
-          <label htmlFor="rc-ai-input" className="rc-sr-only">
-            Posez votre question à l’assistant
-          </label>
-          <textarea
-            id="rc-ai-input"
-            className="rc-ai-composer__input"
-            rows={1}
-            placeholder="Posez votre question…"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            onKeyDown={handleKeyDown}
-          />
-          <button
-            type="submit"
-            className="rc-ai-composer__send"
-            disabled={!inputValue.trim() || isThinking}
-            aria-label="Envoyer la question"
-          >
-            <ArrowUp size={20} strokeWidth={2.5} aria-hidden="true" />
-          </button>
-        </form>
-      </aside>
+            <form className="rc-ai-composer" onSubmit={handleFormSubmit}>
+              <label htmlFor="rc-ai-input" className="rc-sr-only">
+                Écrivez votre question
+              </label>
+              <textarea
+                id="rc-ai-input"
+                className="rc-ai-composer__input"
+                rows={1}
+                placeholder="Écrivez votre question…"
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                onKeyDown={handleKeyDown}
+              />
+              <button
+                type="submit"
+                className="rc-ai-composer__send"
+                disabled={!inputValue.trim() || isThinking}
+                aria-label="Envoyer la question"
+              >
+                <ArrowRight size={19} strokeWidth={2.4} aria-hidden="true" />
+              </button>
+            </form>
+          </aside>
+        </>
+      ) : null}
+
+      <button
+        type="button"
+        className={`rc-ai-launcher ${isOpen ? 'rc-ai-launcher--open' : ''}`.trim()}
+        onClick={onToggle || onClose}
+        aria-expanded={isOpen}
+        aria-controls="rc-ai-panel"
+        aria-label={isOpen ? "Fermer l'assistant Recrulia" : "Ouvrir l'assistant Recrulia"}
+        title="Assistant Recrulia"
+      >
+        <ChatbotLauncherIcon />
+      </button>
     </>
   );
 }

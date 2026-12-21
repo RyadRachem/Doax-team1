@@ -17,6 +17,7 @@ import {
   ClipboardEdit,
   Clock,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import { ROLES, ROLE_LABELS } from './workflow.js';
 
@@ -24,15 +25,19 @@ export { ROLES };
 
 /**
  * Configuration des 5 espaces internes.
- * Aucun espace candidat : les candidats sont des dossiers gérés par les équipes internes.
+ * - Responsable (Manager) : écran dédié (/assistant) pour le chatbot IA (`aiMode: 'screen'`).
+ * - Autres acteurs (DRH, Recruteur, Évaluateur interne, Évaluateur opérationnel) :
+ *   bouton flottant bas-droite ouvrant la fenêtre de discussion (`aiMode: 'popup'`).
  */
 export const ROLE_CONFIG = {
   [ROLES.RESPONSABLE]: {
     key: ROLES.RESPONSABLE,
     label: ROLE_LABELS[ROLES.RESPONSABLE],
-    description: 'Exprime le besoin, prépare la grille, donne son avis sur la présélection et valide la décision finale avec la DRH.',
+    description:
+      'Exprime le besoin, prépare la grille, donne son avis sur la présélection et valide la décision finale avec la DRH.',
     landingPath: '/tableau-de-bord',
-    hasAiPanel: true,
+    aiMode: 'screen',
+    hasAiPanel: false,
     aiStarterTitle: 'Assistant de demande de recrutement',
     aiStarters: [
       'Aide-moi à rédiger ma demande de recrutement',
@@ -42,6 +47,7 @@ export const ROLE_CONFIG = {
     navItems: [
       { label: 'Tableau de bord', path: '/tableau-de-bord', icon: LayoutDashboard, section: 'Principal' },
       { label: 'Mes demandes', path: '/mes-demandes', icon: FileText, section: 'Recrutements' },
+      { label: 'Assistant IA', path: '/assistant', icon: Sparkles, section: 'Assistant' },
       { label: "Grilles d'évaluation", path: '/grilles-evaluation', icon: ClipboardList, section: 'Recrutements' },
       { label: 'Présélections', path: '/preselections', icon: UserCheck, section: 'Décisions' },
       { label: 'Décisions finales', path: '/decisions-finales', icon: CheckCircle2, section: 'Décisions' },
@@ -50,8 +56,10 @@ export const ROLE_CONFIG = {
   [ROLES.DRH]: {
     key: ROLES.DRH,
     label: ROLE_LABELS[ROLES.DRH],
-    description: 'Examine les demandes, valide l’offre et la stratégie, arbitre les décisions finales et administre les accès.',
+    description:
+      'Examine les demandes, valide l’offre et la stratégie, arbitre les décisions finales et administre les accès.',
     landingPath: '/tableau-de-bord',
+    aiMode: 'popup',
     hasAiPanel: true,
     aiStarterTitle: 'Briefing décisionnel DRH',
     aiStarters: [
@@ -71,8 +79,10 @@ export const ROLE_CONFIG = {
   [ROLES.RECRUTEUR]: {
     key: ROLES.RECRUTEUR,
     label: ROLE_LABELS[ROLES.RECRUTEUR],
-    description: 'Rédige l’offre, propose la stratégie, traite les candidatures, présélectionne et compile la synthèse.',
+    description:
+      'Rédige l’offre, propose la stratégie, traite les candidatures, présélectionne et compile la synthèse.',
     landingPath: '/tableau-de-bord',
+    aiMode: 'popup',
     hasAiPanel: true,
     aiStarterTitle: 'Assistant de présélection',
     aiStarters: [
@@ -92,8 +102,10 @@ export const ROLE_CONFIG = {
   [ROLES.EVALUATEUR_INTERNE]: {
     key: ROLES.EVALUATEUR_INTERNE,
     label: ROLE_LABELS[ROLES.EVALUATEUR_INTERNE],
-    description: 'Désigne les évaluateurs opérationnels par compétence, planifie les entretiens et suit la complétude des fiches.',
+    description:
+      'Désigne les évaluateurs opérationnels par compétence, planifie les entretiens et suit la complétude des fiches.',
     landingPath: '/tableau-d-evaluation',
+    aiMode: 'popup',
     hasAiPanel: true,
     aiStarterTitle: 'Assistant de planification',
     aiStarters: [
@@ -111,8 +123,10 @@ export const ROLE_CONFIG = {
   [ROLES.EVALUATEUR_OPERATIONNEL]: {
     key: ROLES.EVALUATEUR_OPERATIONNEL,
     label: ROLE_LABELS[ROLES.EVALUATEUR_OPERATIONNEL],
-    description: 'Prépare les entretiens qui lui sont assignés, évalue uniquement les compétences attribuées et déclare ses disponibilités.',
+    description:
+      'Prépare les entretiens qui lui sont assignés, évalue uniquement les compétences attribuées et déclare ses disponibilités.',
     landingPath: '/mes-entretiens',
+    aiMode: 'popup',
     hasAiPanel: true,
     aiStarterTitle: 'Assistant de préparation d’entretien',
     aiStarters: [
@@ -146,7 +160,7 @@ export function getPageTitleForPath(role, pathname) {
   if (match) return match.label;
   if (pathname.startsWith('/recrutements/')) return 'Détail du recrutement';
   if (pathname === '/profil') return 'Mon profil';
-  return 'Doxa Recrutement';
+  return 'Recrulia';
 }
 
 export { ShieldCheck };

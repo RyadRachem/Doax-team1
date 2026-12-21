@@ -55,6 +55,10 @@ export const router = createBrowserRouter([
     element: <StyleguidePage />,
   },
   {
+    path: '/impeccable',
+    element: <StyleguidePage />,
+  },
+  {
     element: (
       <RequireAuth>
         <AppShell />

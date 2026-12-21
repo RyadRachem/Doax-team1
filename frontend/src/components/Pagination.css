@@ -71,7 +71,7 @@
 
 .rc-pagination__num--active,
 .rc-pagination__num--active:hover {
-  background-color: var(--purple-600);
-  border-color: var(--purple-600);
+  background-color: var(--navy-900);
+  border-color: var(--navy-900);
   color: var(--white);
 }

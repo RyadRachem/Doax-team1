@@ -51,8 +51,8 @@
 
 .rc-req-rail__item--active,
 .rc-req-rail__item--active:hover {
-  background-color: var(--purple-100);
-  color: var(--accent-text);
+  background-color: var(--peach-100);
+  color: var(--navy-900);
   font-weight: 600;
 }
 
@@ -80,8 +80,8 @@
 }
 
 .rc-req-rail__item--active .rc-req-rail__count {
-  background-color: var(--purple-200);
-  color: var(--accent-text);
+  background-color: var(--orange-500);
+  color: var(--navy-900);
 }
 
 .rc-req-rail__footer {
@@ -157,8 +157,8 @@
 .rc-req-ai-box {
   padding: var(--space-5);
   border-radius: var(--radius);
-  border: 1px solid var(--purple-200);
-  background: linear-gradient(135deg, var(--purple-100) 0%, var(--surface) 100%);
+  border: 1px solid var(--lavender-200);
+  background-color: var(--lavender-100);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -188,7 +188,7 @@
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
-  background-color: var(--purple-600);
+  background-color: var(--navy-900);
   color: var(--white);
   flex-shrink: 0;
 }
@@ -198,10 +198,10 @@
   align-items: center;
   gap: 5px;
   padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--purple-200);
+  border-radius: var(--radius);
+  border: 1px solid var(--lavender-200);
   background-color: var(--surface);
-  color: var(--accent-text);
+  color: var(--navy-900);
   font-size: 12px;
   font-weight: 600;
 }
@@ -217,8 +217,8 @@
   flex: 1 1 280px;
   height: 44px;
   padding: 0 var(--space-4);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--purple-200);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
   background-color: var(--surface);
   color: var(--text);
   font-size: 14px;
@@ -227,8 +227,8 @@
 
 .rc-req-ai-box__input:focus {
   outline: none;
-  border-color: var(--purple-600);
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.16);
+  border-color: var(--navy-900);
+  box-shadow: var(--focus-ring);
 }
 
 .rc-req-ai-box__hint {
@@ -238,7 +238,7 @@
 
 .rc-req-ai-questions {
   padding-top: var(--space-3);
-  border-top: 1px solid var(--purple-200);
+  border-top: 1px solid var(--lavender-200);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -290,8 +290,8 @@
 
 .rc-req-textarea:focus {
   outline: none;
-  border-color: var(--purple-600);
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+  border-color: var(--navy-900);
+  box-shadow: var(--focus-ring);
 }
 
 /* Skills section */
@@ -330,7 +330,7 @@
 }
 
 .rc-req-skill-card:hover {
-  border-color: var(--purple-200);
+  border-color: var(--lavender-400);
   box-shadow: var(--shadow-sm);
 }
 
@@ -375,7 +375,7 @@
 }
 
 .rc-req-tier-dot--nice_to_have {
-  background-color: var(--purple-600);
+  background-color: var(--lavender-400);
 }
 
 .rc-req-tier-dot--learnable {
@@ -403,7 +403,7 @@
 
 .rc-req-confirm input {
   margin-top: 3px;
-  accent-color: var(--purple-600);
+  accent-color: var(--navy-900);
 }
 
 .rc-req-footer__actions {
@@ -423,7 +423,7 @@
 }
 
 .rc-req-item {
-  border-left: 3px solid var(--purple-600);
+  border-left: 3px solid var(--lavender-400);
   transition: box-shadow var(--transition-fast);
 }
 

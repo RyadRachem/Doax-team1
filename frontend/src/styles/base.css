@@ -2,10 +2,6 @@
   color-scheme: light;
 }
 
-[data-theme="dark"] {
-  color-scheme: dark;
-}
-
 *,
 *::before,
 *::after {
@@ -25,7 +21,6 @@ body {
   font-weight: var(--text-body-weight);
   color: var(--text);
   background-color: var(--bg);
-  transition: background-color 200ms ease, color 200ms ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

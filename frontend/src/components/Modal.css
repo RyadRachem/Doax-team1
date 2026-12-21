@@ -16,7 +16,7 @@
   max-width: 640px;
   margin: auto;
   background-color: var(--surface);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius);
   box-shadow: var(--shadow-lg);
   border: 1px solid var(--border);
   display: flex;
@@ -113,8 +113,8 @@
   gap: var(--space-3);
   padding: var(--space-4) var(--space-6);
   border-top: 1px solid var(--border);
-  background-color: var(--bg);
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background-color: var(--surface-subtle);
+  border-radius: 0 0 var(--radius) var(--radius);
   flex-shrink: 0;
 }
 

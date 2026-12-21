@@ -358,7 +358,7 @@
   width: 8px;
   height: 8px;
   border-radius: var(--radius-circle);
-  background: var(--purple-600);
+  background: var(--orange-500);
   margin-top: 6px;
   flex-shrink: 0;
 }

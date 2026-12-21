@@ -28,10 +28,10 @@
   width: 100%;
 }
 
-/* Action principale uniquement */
+/* Action principale — Orange Recrulia + texte marine foncé (contraste AAA) */
 .rc-btn--primary {
   background-color: var(--orange-500);
-  color: var(--white);
+  color: var(--navy-900);
   font-weight: 700;
 }
 
@@ -39,14 +39,25 @@
   background-color: var(--orange-600);
 }
 
+/* Action secondaire — Pêche doux + texte marine (maquette TC/) */
 .rc-btn--secondary {
-  background-color: var(--surface);
-  border-color: var(--border);
-  color: var(--heading);
+  background-color: var(--peach-100);
+  border-color: transparent;
+  color: var(--navy-900);
 }
 
 .rc-btn--secondary:hover:not(:disabled) {
-  background-color: var(--bg);
+  background-color: var(--peach-200);
+}
+
+.rc-btn--outline {
+  background-color: var(--surface);
+  border-color: var(--border);
+  color: var(--navy-900);
+}
+
+.rc-btn--outline:hover:not(:disabled) {
+  background-color: var(--surface-subtle);
   border-color: var(--lavender-400);
 }
 

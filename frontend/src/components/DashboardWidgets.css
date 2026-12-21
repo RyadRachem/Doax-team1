@@ -2,8 +2,8 @@
 .rc-welcome {
   position: relative;
   overflow: hidden;
-  background: var(--surface-welcome);
-  border-left: 4px solid var(--purple-600);
+  background: var(--surface);
+  border-left: 4px solid var(--orange-500);
 }
 
 .rc-welcome__body {
@@ -28,9 +28,9 @@
   gap: 6px;
   align-self: flex-start;
   padding: 3px 10px;
-  border-radius: 999px;
-  background-color: var(--purple-100);
-  color: var(--accent-text);
+  border-radius: var(--radius);
+  background-color: var(--peach-100);
+  color: var(--navy-900);
   font-size: 12px;
   font-weight: 700;
 }
@@ -69,7 +69,7 @@
 }
 
 .rc-kpi-card--purple {
-  border-top-color: var(--purple-600);
+  border-top-color: var(--lavender-400);
 }
 
 .rc-kpi-card--warning {
@@ -100,8 +100,8 @@
 }
 
 .rc-kpi-card__icon--purple {
-  background-color: var(--purple-100);
-  color: var(--accent-text);
+  background-color: var(--lavender-100);
+  color: var(--navy-900);
 }
 
 .rc-kpi-card__icon--warning {
@@ -180,7 +180,7 @@
 }
 
 .rc-dist-bar__fill--purple {
-  background-color: var(--purple-600);
+  background-color: var(--lavender-400);
 }
 
 .rc-dist-bar__fill--success {
@@ -259,7 +259,7 @@
   height: 8px;
   margin-top: 7px;
   border-radius: var(--radius-circle);
-  background-color: var(--purple-600);
+  background-color: var(--orange-500);
   flex-shrink: 0;
 }
 
@@ -309,5 +309,5 @@
 .rc-step-progress__fill {
   height: 100%;
   border-radius: 999px;
-  background-color: var(--purple-600);
+  background-color: var(--orange-500);
 }

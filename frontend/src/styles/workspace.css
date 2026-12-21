@@ -14,6 +14,15 @@
   border-bottom: 1px solid var(--border);
 }
 
+.rc-page-header__main {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.rc-page-header__stepbar {
+  margin-top: var(--space-3);
+}
+
 .rc-page-header__subtitle {
   margin-top: var(--space-1);
   color: var(--text-muted);
@@ -35,11 +44,11 @@
 }
 
 .rc-kpi-grid > .rc-card {
-  border-top: 3px solid var(--accent-border);
+  border-top: 3px solid var(--navy-900);
 }
 
 .rc-kpi-grid > .rc-card:nth-child(2) {
-  border-top-color: var(--purple-600);
+  border-top-color: var(--orange-500);
 }
 
 .rc-kpi-grid > .rc-card:nth-child(3) {

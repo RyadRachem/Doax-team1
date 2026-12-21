@@ -126,10 +126,10 @@ export default function LoginPage() {
       anims.push(
         introRef.current.animate(
           [
-            { opacity: 1, transform: 'translate3d(-50%, 0, 0)' },
-            { opacity: 0, transform: 'translate3d(-50%, 16px, 0)' },
+            { opacity: 1, transform: 'translate3d(-50%, -18%, 0)' },
+            { opacity: 0, transform: 'translate3d(-50%, 12px, 0)' },
           ],
-          { duration: 380, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' },
+          { duration: 360, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' },
         ),
       );
     }
@@ -448,13 +448,14 @@ export default function LoginPage() {
           </button>
         </div>
 
-        <section
-          ref={cardRef}
-          className={`rc-login-card rc-login-card--${phase}`}
-          aria-labelledby="login-heading"
-          aria-hidden={isIntro}
-          inert={isIntro}
-        >
+        <div className={`rc-login-form-panel rc-login-form-panel--${phase}`}>
+          <section
+            ref={cardRef}
+            className={`rc-login-card rc-login-card--${phase}`}
+            aria-labelledby="login-heading"
+            aria-hidden={isIntro}
+            inert={isIntro}
+          >
           <div className="rc-login-card__header">
             <h1 id="login-heading" className="rc-login-card__title">
               Connexion
@@ -642,6 +643,7 @@ export default function LoginPage() {
             ) : null}
           </div>
         </section>
+        </div>
       </main>
     </div>
   );

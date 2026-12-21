@@ -108,8 +108,8 @@
   display: inline-block;
   border-radius: 50%;
   border-style: solid;
-  border-color: var(--purple-200);
-  border-top-color: var(--purple-600);
+  border-color: var(--lavender-200);
+  border-top-color: var(--navy-900);
   border-right-color: var(--orange-500);
   animation: rc-brand-spin var(--motion-spin) linear infinite;
   flex-shrink: 0;
@@ -155,13 +155,9 @@
   height: 1.05em;
   margin-left: 3px;
   vertical-align: -0.14em;
-  background-color: var(--purple-600);
+  background-color: var(--orange-500);
   border-radius: 1px;
   animation: rc-cursor-blink 800ms steps(1, end) infinite;
-}
-
-[data-theme="dark"] .rc-typewriter__cursor {
-  background-color: var(--orange-500);
 }
 
 /* --------------------------------------------------------------------------
@@ -218,8 +214,8 @@
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  background: radial-gradient(circle at 30% 30%, var(--lavender-400), var(--purple-600));
-  opacity: 0.2;
+  background-color: var(--lavender-100);
+  opacity: 0.7;
   top: -28px;
   right: 18%;
   animation: rc-float-a 6s ease-in-out infinite alternate;
@@ -241,8 +237,8 @@
   height: 28px;
   border-radius: 7px;
   border: 2.5px solid var(--navy-900);
-  background-color: rgba(124, 58, 237, 0.08);
-  opacity: 0.28;
+  background-color: var(--peach-100);
+  opacity: 0.35;
   top: 22px;
   right: 5%;
   animation: rc-float-c 5.5s ease-in-out infinite alternate;
@@ -269,27 +265,6 @@
   bottom: 8px;
   left: 44%;
   animation: rc-float-b 6.5s ease-in-out infinite alternate-reverse;
-}
-
-[data-theme="dark"] .rc-shape--circle {
-  opacity: 0.26;
-}
-
-[data-theme="dark"] .rc-shape--ring {
-  opacity: 0.42;
-}
-
-[data-theme="dark"] .rc-shape--square {
-  border-color: var(--lavender-400);
-  opacity: 0.36;
-}
-
-[data-theme="dark"] .rc-shape--triangle {
-  opacity: 0.36;
-}
-
-[data-theme="dark"] .rc-shape--circle-sm {
-  opacity: 0.26;
 }
 
 /* --------------------------------------------------------------------------
@@ -331,7 +306,7 @@
 
   .rc-header__ai-btn:hover {
     transform: translate3d(0, -2px, 0);
-    box-shadow: 0 6px 14px rgba(109, 40, 217, 0.16);
+    box-shadow: 0 6px 14px rgba(9, 6, 35, 0.12);
   }
 
   .rc-req-rail__item:hover {

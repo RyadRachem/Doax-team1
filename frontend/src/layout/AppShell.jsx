@@ -3,7 +3,8 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { useAuth } from '../auth/useAuth.js';
 import { getRoleMeta } from '../config/navConfig.js';
-import { CirclesMark } from '../components/CirclesMark.jsx';
+import { RecruliaMark } from '../components/RecruliaMark.jsx';
+import { WorkspaceWatermark } from '../components/WorkspaceWatermark.jsx';
 import { Avatar } from '../components/Avatar.jsx';
 import { Sidebar } from './Sidebar.jsx';
 import { Header } from './Header.jsx';
@@ -183,8 +184,8 @@ export function AppShell() {
           </button>
 
           <div className="rc-shell__mobile-brand">
-            <CirclesMark size={24} />
-            <span className="rc-shell__mobile-wordmark">Recrutia</span>
+            <RecruliaMark size={24} />
+            <span className="rc-shell__mobile-wordmark">Recrulia</span>
           </div>
 
           <button
@@ -203,6 +204,7 @@ export function AppShell() {
         />
 
         <main className="rc-shell__workspace">
+          <WorkspaceWatermark />
           <div className="rc-shell__content">
             <Outlet />
           </div>
@@ -211,6 +213,7 @@ export function AppShell() {
 
       <AiPanel
         isOpen={effectiveAiOpen}
+        onToggle={() => setIsAiOpen((prev) => !prev)}
         onClose={() => setIsAiOpen(false)}
       />
     </div>

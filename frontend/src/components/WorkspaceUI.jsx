@@ -10,6 +10,7 @@ import {
 } from '../config/workflow.js';
 import { getRejectionCodeLabel } from '../services/recruitmentService.js';
 import { StatusBadge } from './StatusBadge.jsx';
+import { StepProgressBar } from './StepProgressBar.jsx';
 import { useToast } from './useToast.js';
 import './WorkspaceUI.css';
 
@@ -17,15 +18,32 @@ import './WorkspaceUI.css';
 /* En-tête de page                                                            */
 /* -------------------------------------------------------------------------- */
 
-export function PageHeader({ title, subtitle, actions = null, badge = null }) {
+export function PageHeader({
+  title,
+  subtitle,
+  actions = null,
+  badge = null,
+  step = null,
+  stepStatus = 'progress',
+  stepLabel = '',
+}) {
   return (
     <header className="rc-page-header">
-      <div>
+      <div className="rc-page-header__main">
         <div className="rc-row">
           <h1 className="rc-h1">{title}</h1>
           {badge}
         </div>
         {subtitle ? <p className="rc-page-header__subtitle">{subtitle}</p> : null}
+        {step ? (
+          <StepProgressBar
+            currentStep={step}
+            status={stepStatus}
+            labelOverride={stepLabel}
+            showLabel={!subtitle}
+            className="rc-page-header__stepbar"
+          />
+        ) : null}
       </div>
       {actions ? <div className="rc-page-header__actions">{actions}</div> : null}
     </header>

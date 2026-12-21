@@ -1,52 +1,53 @@
 :root {
-  /* Brand & surface palette */
-  --navy-900: #0F0B3A;
-  --navy-800: #1B1752;
-  --purple-700: #6D28D9;
-  --purple-600: #7C3AED;
-  --purple-200: #DDD6FE;
-  --purple-100: #F3E8FF;
+  /* Brand & surface palette — Recrulia (TC/ Figma reference) */
+  --navy-900: #090623;
+  --navy-800: #161142;
+  --navy-700: #221B5E;
   --orange-500: #FF8A00;
   --orange-600: #E07600;
-  --lavender-400: #A78BFA;
-  --lavender-100: #EDE9FE;
+  --peach-100: #FDE8D2;
+  --peach-200: #F7D3AE;
+  --lavender-400: #96A6DA;
+  --lavender-200: #C8D1EE;
+  --lavender-100: #EEF1FB;
   --cream-200: #F8DCC4;
 
-  --bg: #F8FAFC;
+  --bg: #FFFFFF;
   --surface: #FFFFFF;
-  --surface-subtle: #F1F5F9;
-  --border: #E2E8F0;
-  --text: #0F172A;
-  --text-muted: #64748B;
+  --surface-subtle: #F4F4F8;
+  --border: #E2E1EE;
+  --text: #090623;
+  --text-muted: #5C5A7A;
   --white: #FFFFFF;
 
-  /* Adaptive semantic tokens (overridden in dark mode) */
+  /* Semantic tokens */
   --heading: var(--navy-900);
-  --accent-text: var(--purple-700);
-  --accent-border: var(--navy-900);
+  --accent-text: var(--navy-900);
+  --accent-border: var(--orange-500);
   --focus-color: var(--navy-900);
-  --surface-welcome: linear-gradient(180deg, var(--surface) 0%, #faf9ff 100%);
-  --surface-hover: #faf9fd;
-  --danger-hover-bg: #fecaca;
+  --surface-welcome: var(--surface);
+  --surface-hover: #F8F8FC;
+  --danger-hover-bg: #FECACA;
 
-  /* Subtle elevation */
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
-  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+  /* Subtle elevation (used strictly on popovers & modals) */
+  --shadow-sm: 0 1px 2px rgba(9, 6, 35, 0.05);
+  --shadow-md: 0 6px 20px rgba(9, 6, 35, 0.1);
+  --shadow-lg: 0 18px 42px rgba(9, 6, 35, 0.18);
 
   /* Dark-surface text tokens */
   --text-on-navy: #FFFFFF;
-  --text-on-navy-muted: rgba(255, 255, 255, 0.75);
+  --text-on-navy-muted: rgba(255, 255, 255, 0.72);
   --placeholder-on-navy: rgba(255, 255, 255, 0.6);
-  --border-on-navy: rgba(255, 255, 255, 0.16);
+  --border-on-navy: rgba(255, 255, 255, 0.14);
 
   /* Semantic status badge tokens (contrast >= 4.5:1) */
-  --status-progress-bg: #E8EAF8;
+  --status-progress-bg: #EEF1FB;
   --status-progress-text: #1E2761;
-  --status-progress-border: #C5CBEF;
+  --status-progress-border: #C8D1EE;
 
-  --status-waiting-bg: #F8DCC4;
+  --status-waiting-bg: #FDE8D2;
   --status-waiting-text: #4A280A;
-  --status-waiting-border: #E5BC98;
+  --status-waiting-border: #F2C79B;
 
   --status-returned-bg: #FEF3C7;
   --status-returned-text: #78350F;
@@ -64,7 +65,7 @@
   --status-closed-text: #454361;
   --status-closed-border: #D0CFE0;
 
-  /* Extended semantic tones (12 tons distincts, contraste >= 4.5:1) */
+  /* Extended semantic tones (contrast >= 4.5:1) */
   --status-info-bg: #E0F2FE;
   --status-info-text: #075985;
   --status-info-border: #7DD3FC;
@@ -81,23 +82,22 @@
   --status-danger-text: #9F1239;
   --status-danger-border: #FDA4AF;
 
-  --status-purple-bg: #F3E8FF;
-  --status-purple-text: #5B21B6;
-  --status-purple-border: #C4B5FD;
+  --status-purple-bg: #EEF1FB;
+  --status-purple-text: #1E2761;
+  --status-purple-border: #C8D1EE;
 
   --status-neutral-bg: #F1F5F9;
   --status-neutral-text: #334155;
   --status-neutral-border: #CBD5E1;
 
-  /* Single corner radius across all UI elements */
+  /* Corner radius */
   --radius: 12px;
   --radius-sm: 8px;
   --radius-lg: 16px;
   --radius-pill: 999px;
   --radius-circle: 50%;
 
-  --shadow-lg: 0 16px 40px rgba(15, 11, 58, 0.18);
-  --focus-ring: 0 0 0 3px rgba(15, 11, 58, 0.16);
+  --focus-ring: 0 0 0 3px rgba(9, 6, 35, 0.14);
 
   /* 4px-based spacing scale */
   --space-1: 4px;
@@ -144,86 +144,11 @@
   /* Layout & component dimensions */
   --sidebar-width: 248px;
   --sidebar-collapsed-width: 72px;
-  --header-height: 64px;
-  --ai-panel-width: 400px;
-  --content-max-width: 1200px;
-  --control-height: 48px;
-  --nav-item-height: 44px;
+  --header-height: 52px;
+  --content-max-width: 1180px;
+  --control-height: 44px;
+  --nav-item-height: 42px;
 
-  /* Simple transitions */
+  /* Transitions */
   --transition-fast: 150ms ease;
-}
-
-[data-theme="dark"] {
-  --bg: #0B1120;
-  --surface: #111827;
-  --surface-subtle: #1E293B;
-  --border: #273449;
-  --text: #F1F5F9;
-  --text-muted: #94A3B8;
-
-  --heading: var(--text);
-  --accent-text: #C4B5FD;
-  --accent-border: var(--lavender-400);
-  --focus-color: var(--lavender-400);
-  --surface-welcome: linear-gradient(135deg, #1E1B4B 0%, var(--surface) 100%);
-  --surface-hover: var(--surface-subtle);
-  --danger-hover-bg: rgba(239, 68, 68, 0.3);
-
-  --purple-100: rgba(124, 58, 237, 0.18);
-  --purple-200: rgba(167, 139, 250, 0.35);
-  --lavender-100: rgba(167, 139, 250, 0.16);
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
-  --focus-ring: 0 0 0 3px rgba(167, 139, 250, 0.35);
-
-  --status-progress-bg: rgba(99, 102, 241, 0.2);
-  --status-progress-text: #C7D2FE;
-  --status-progress-border: rgba(129, 140, 248, 0.4);
-
-  --status-waiting-bg: rgba(245, 158, 11, 0.18);
-  --status-waiting-text: #FDE68A;
-  --status-waiting-border: rgba(251, 191, 36, 0.4);
-
-  --status-returned-bg: rgba(245, 158, 11, 0.22);
-  --status-returned-text: #FCD34D;
-  --status-returned-border: rgba(245, 158, 11, 0.45);
-
-  --status-rejected-bg: rgba(239, 68, 68, 0.2);
-  --status-rejected-text: #FCA5A5;
-  --status-rejected-border: rgba(248, 113, 113, 0.4);
-
-  --status-accepted-bg: rgba(34, 197, 94, 0.18);
-  --status-accepted-text: #86EFAC;
-  --status-accepted-border: rgba(74, 222, 128, 0.4);
-
-  --status-closed-bg: rgba(148, 163, 184, 0.18);
-  --status-closed-text: #CBD5E1;
-  --status-closed-border: rgba(148, 163, 184, 0.35);
-
-  --status-info-bg: rgba(14, 165, 233, 0.2);
-  --status-info-text: #7DD3FC;
-  --status-info-border: rgba(56, 189, 248, 0.4);
-
-  --status-success-bg: rgba(16, 185, 129, 0.2);
-  --status-success-text: #6EE7B7;
-  --status-success-border: rgba(52, 211, 153, 0.4);
-
-  --status-warning-bg: rgba(249, 115, 22, 0.2);
-  --status-warning-text: #FDBA74;
-  --status-warning-border: rgba(251, 146, 60, 0.4);
-
-  --status-danger-bg: rgba(244, 63, 94, 0.2);
-  --status-danger-text: #FDA4AF;
-  --status-danger-border: rgba(251, 113, 133, 0.4);
-
-  --status-purple-bg: rgba(168, 85, 247, 0.22);
-  --status-purple-text: #E9D5FF;
-  --status-purple-border: rgba(192, 132, 252, 0.4);
-
-  --status-neutral-bg: rgba(148, 163, 184, 0.16);
-  --status-neutral-text: #CBD5E1;
-  --status-neutral-border: rgba(148, 163, 184, 0.35);
 }

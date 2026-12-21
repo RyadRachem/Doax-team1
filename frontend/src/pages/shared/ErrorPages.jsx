@@ -4,7 +4,7 @@ import { useAuth } from '../../auth/useAuth.js';
 import { getLandingPathForRole } from '../../config/navConfig.js';
 import { Card } from '../../components/Card.jsx';
 import { Button } from '../../components/Button.jsx';
-import { CirclesMark } from '../../components/CirclesMark.jsx';
+import { RecruliaMark } from '../../components/RecruliaMark.jsx';
 import './ErrorPages.css';
 
 export function ForbiddenPage() {
@@ -45,14 +45,14 @@ export function NotFoundPage() {
   return (
     <div className="rc-error-page rc-error-page--standalone">
       <Card className="rc-error-page__card">
-        <CirclesMark size={40} />
+        <RecruliaMark size={40} />
         <div className="rc-error-page__icon" aria-hidden="true">
           <FileQuestion size={26} />
         </div>
         <span className="rc-label rc-error-page__code">Erreur 404</span>
         <h1 className="rc-h1">Page introuvable</h1>
         <p className="rc-error-page__desc">
-          La page demandée n’existe pas ou a été déplacée dans Recrutia.
+          La page demandée n’existe pas ou a été déplacée dans Recrulia.
         </p>
         <div className="rc-error-page__actions">
           <Button

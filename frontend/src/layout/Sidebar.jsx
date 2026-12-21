@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { ChevronUp, LogOut, User, RefreshCw, X, Check, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import {
+  ChevronUp,
+  LogOut,
+  User,
+  RefreshCw,
+  X,
+  Check,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from 'lucide-react';
 import { useAuth } from '../auth/useAuth.js';
 import { useI18n } from '../i18n/index.jsx';
 import {
@@ -10,12 +19,11 @@ import {
   getRoleMeta,
 } from '../config/navConfig.js';
 import { getDemoUsers } from '../data/mockUsers.js';
-import { CirclesMark } from '../components/CirclesMark.jsx';
+import { RecruliaMark } from '../components/RecruliaMark.jsx';
 import { Avatar } from '../components/Avatar.jsx';
 import { useToast } from '../components/useToast.js';
 import './Sidebar.css';
 
-// Application de démonstration interne : les 5 comptes métier sont toujours accessibles.
 const IS_DEMO_MODE = true;
 const DEMO_USERS = getDemoUsers();
 
@@ -31,18 +39,6 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
 
   const roleMeta = getRoleMeta(user?.role);
   const navItems = getNavItemsForRole(user?.role);
-
-  // Group nav items by section while preserving order
-  const navSections = navItems.reduce((groups, item) => {
-    const sectionName = item.section || 'Navigation';
-    const existing = groups.find((g) => g.title === sectionName);
-    if (existing) {
-      existing.items.push(item);
-    } else {
-      groups.push({ title: sectionName, items: [item] });
-    }
-    return groups;
-  }, []);
 
   useEffect(() => {
     if (!isMenuOpen) return undefined;
@@ -107,17 +103,20 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
         />
       ) : null}
 
-        <aside
-          className={`rc-sidebar rc-on-navy ${isCollapsed ? 'rc-sidebar--collapsed' : ''} ${
-            isMobileOpen ? 'rc-sidebar--mobile-open' : ''
-          }`.trim()}
-          data-surface="navy"
-          aria-label={t('nav.mainNavigation')}
-        >
+      <aside
+        className={`rc-sidebar rc-on-navy ${isCollapsed ? 'rc-sidebar--collapsed' : ''} ${
+          isMobileOpen ? 'rc-sidebar--mobile-open' : ''
+        }`.trim()}
+        data-surface="navy"
+        aria-label={t('nav.mainNavigation')}
+      >
         <div className="rc-sidebar__top">
           <div className="rc-sidebar__brand">
-            <CirclesMark size={28} decorative={false} label="Recrutia" />
-            <span className="rc-sidebar__wordmark">Recrutia</span>
+            <RecruliaMark size={36} decorative={false} label="Recrulia" />
+            <div className="rc-sidebar__brand-text">
+              <span className="rc-sidebar__wordmark">Recrulia</span>
+              <span className="rc-sidebar__role-subtitle">{tr(roleMeta?.label)}</span>
+            </div>
           </div>
 
           {onToggleCollapse ? (
@@ -129,9 +128,9 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
               title={isCollapsed ? t('nav.expandMenu') : t('nav.collapseMenu')}
             >
               {isCollapsed ? (
-                <PanelLeftOpen size={18} aria-hidden="true" />
+                <PanelLeftOpen size={16} aria-hidden="true" />
               ) : (
-                <PanelLeftClose size={18} aria-hidden="true" />
+                <PanelLeftClose size={16} aria-hidden="true" />
               )}
             </button>
           ) : null}
@@ -147,35 +146,30 @@ export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, o
         </div>
 
         <nav className="rc-sidebar__nav">
-          {navSections.map((group) => (
-            <div key={group.title} className="rc-sidebar__section">
-              <div className="rc-sidebar__section-title">{tr(group.title)}</div>
-              <ul className="rc-sidebar__list">
-                {group.items.map((item) => {
-                  const Icon = item.icon;
-                  const label = tr(item.label);
-                  return (
-                    <li key={item.path} className="rc-sidebar__item">
-                      <NavLink
-                        to={item.path}
-                        onClick={onCloseMobile}
-                        title={label}
-                        className={({ isActive }) =>
-                          `rc-sidebar__link ${isActive ? 'rc-sidebar__link--active' : ''}`.trim()
-                        }
-                      >
-                        <Icon size={20} strokeWidth={2} className="rc-sidebar__icon" aria-hidden="true" />
-                        <span className="rc-sidebar__label">{label}</span>
-                        <span className="rc-sidebar__tooltip" role="tooltip">
-                          {label}
-                        </span>
-                      </NavLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
+          <ul className="rc-sidebar__list">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const label = tr(item.label);
+              return (
+                <li key={item.path} className="rc-sidebar__item">
+                  <NavLink
+                    to={item.path}
+                    onClick={onCloseMobile}
+                    title={label}
+                    className={({ isActive }) =>
+                      `rc-sidebar__link ${isActive ? 'rc-sidebar__link--active' : ''}`.trim()
+                    }
+                  >
+                    <Icon size={19} strokeWidth={2} className="rc-sidebar__icon" aria-hidden="true" />
+                    <span className="rc-sidebar__label">{label}</span>
+                    <span className="rc-sidebar__tooltip" role="tooltip">
+                      {label}
+                    </span>
+                  </NavLink>
+                </li>
+              );
+            })}
+          </ul>
         </nav>
 
         <div className="rc-sidebar__account" ref={accountRef}>

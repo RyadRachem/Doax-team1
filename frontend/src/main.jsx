@@ -6,15 +6,6 @@ import './styles/workspace.css';
 import './styles/motion.css';
 import App from './app/App.jsx';
 
-try {
-  const savedTheme = window.localStorage.getItem('recrutia_theme');
-  if (savedTheme === 'dark' || savedTheme === 'light') {
-    document.documentElement.dataset.theme = savedTheme;
-  }
-} catch {
-  // Ignore storage errors
-}
-
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <App />

@@ -16,11 +16,15 @@
 }
 
 .rc-shell__workspace {
+  position: relative;
   flex: 1;
   padding: var(--space-8);
+  overflow-x: hidden;
 }
 
 .rc-shell__content {
+  position: relative;
+  z-index: 1;
   width: 100%;
   max-width: var(--content-max-width);
   margin: 0 auto;

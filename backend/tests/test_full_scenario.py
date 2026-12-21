@@ -451,7 +451,7 @@ def test_whole_recruitment_journey(client, make_user, auth, mail, db):
     )
     # Yasmine confirms from her e-mail
     token = token_from(mail.outbox[0]["body"])
-    assert ok(client.post(f"/public/candidate/{token}/confirm-interview"))["status"] == "confirmed"
+    assert ok(client.post(f"/public/interview-links/{token}/confirm"))["status"] == "confirmed"
 
     # ------------------------------------------------------------------ 10. withdraw + replan
     mail.outbox.clear()

@@ -6,7 +6,6 @@ from datetime import datetime, timedelta
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
 from app.core.errors import AppError, conflict, not_found
 from app.core.security import random_token, sha256_hex, utcnow
 from app.dependencies.pagination import Page
@@ -58,7 +57,7 @@ from app.modules.gestion_evaluateur_interne.schemas import (
     SuggestionsOut,
     VacancyOut,
 )
-from app.services import audit, scheduling, templates_fr
+from app.services import audit, language, links, scheduling, templates_en, templates_fr
 from app.services.email import deliver_after_commit
 from app.services.hooks import discard_after_commit
 from app.services.workflow.engine import move_interview, withdraw_interview_assignment
@@ -510,7 +509,8 @@ def _new_token(iv: Interview) -> str:
     return token
 
 
-def _email_block(db: Session, iv: Interview, token: str) -> dict:
+def _email_block(db: Session, iv: Interview) -> dict:
+    """Facts of one interview for a candidate e-mail, with freshly signed links."""
     people = db.execute(
         select(User.full_name, Skill.label)
         .join(InterviewAssignment, InterviewAssignment.assessor_id == User.id)
@@ -525,9 +525,14 @@ def _email_block(db: Session, iv: Interview, token: str) -> dict:
         "start": f"{s:%H:%M}",
         "end": f"{e:%H:%M}",
         "location": iv.location,
+        "preparation": iv.preparation,
         "assessors": [(n, lbl) for n, lbl in people],
-        "confirm_url": f"{get_settings().public_app_url.rstrip('/')}/entretien/confirmer/{token}",
+        **links.urls(iv, _application_public_id(db, iv)),
     }
+
+
+def _application_public_id(db: Session, iv: Interview) -> str:
+    return db.scalar(select(Application.public_id).where(Application.id == iv.application_id))
 
 
 def _queue_candidate_email(
@@ -542,8 +547,17 @@ def _queue_candidate_email(
     return True
 
 
-def send_invitation(db: Session, iv: Interview, token: str) -> bool:
-    """The existing candidate invitation, queued after commit."""
+def candidate_templates(db: Session, iv: Interview):
+    """French or English templates from the candidate's CV language (French fallback)."""
+    lang = language.email_language(
+        language.cv_languages(db, [iv.application_id])[iv.application_id]
+    )
+    return templates_en if lang == "en" else templates_fr
+
+
+def send_invitation(db: Session, iv: Interview, token: str | None = None) -> bool:
+    """The server's candidate invitation (direct planning, or every assessor accepted), queued
+    after commit, in the candidate's language, with signed confirm / reschedule links."""
     cand, title = db.execute(
         select(Candidate, JobPosting.title)
         .join(Application, Application.candidate_id == Candidate.id)
@@ -555,8 +569,8 @@ def send_invitation(db: Session, iv: Interview, token: str) -> bool:
         cand,
         "interview_invitation",
         iv.public_id,
-        templates_fr.interview_invitation(
-            cand.full_name or "", title or "", _email_block(db, iv, token)
+        candidate_templates(db, iv).interview_invitation(
+            cand.full_name or "", title or "", _email_block(db, iv)
         ),
     )
 
@@ -609,7 +623,7 @@ def plan_interview(
         location=data.location,
         planned_by=actor.id,
     )
-    token = _new_token(iv)
+    _new_token(iv)  # marks the interview as invited (legacy confirmation token)
     db.add(iv)
     db.flush()
     for skill, u in pairs:
@@ -649,15 +663,7 @@ def plan_interview(
         },
     )
     db.flush()
-    _queue_candidate_email(
-        db,
-        cand,
-        "interview_invitation",
-        iv.public_id,
-        templates_fr.interview_invitation(
-            cand.full_name or "", posting.title or "", _email_block(db, iv, token)
-        ),
-    )
+    send_invitation(db, iv)
     db.refresh(iv)
     return describe(db, [iv])[0]
 
@@ -741,6 +747,8 @@ def update_interview(db: Session, scope: Scope, actor: User, public_id: str, dat
     if data.location is not None:
         iv.location = data.location
     iv.version += 1
+    if before != {"type": iv.type, "location": iv.location}:
+        links.bump(iv)  # the details in earlier e-mails are outdated
     db.flush()
     audit.record(
         db,
@@ -758,6 +766,7 @@ def cancel_interview(db: Session, scope: Scope, actor: User, public_id: str, dat
     iv = _interview(db, scope, public_id, lock=True)
     _check_version(iv, data.version)
     move_interview(db, iv, "cancelled", actor.id, data.reason)
+    links.bump(iv)
     db.flush()
     return describe(db, [iv])[0]
 
@@ -1028,6 +1037,7 @@ def apply_replanning(db: Session, scope: Scope, actor: User, data: ReplanApplyIn
                 after={"skill": s.public_id, "assessor": u.public_id},
             )
         repo.ensure_assessor_access(db, _request_id(db, iv), {u.id for _, u in final.values()})
+        links.bump(iv)  # new assessor or new slot: links of earlier e-mails stop working
         db.flush()
         notified = False
         if c.option == "reschedule":
@@ -1090,7 +1100,7 @@ def apply_replanning(db: Session, scope: Scope, actor: User, data: ReplanApplyIn
             )
             or ""
         )
-        blocks = [_email_block(db, iv, token) for iv, token in entries]
+        blocks = [_email_block(db, iv) for iv, _ in entries]
         if _queue_candidate_email(
             db,
             cand,

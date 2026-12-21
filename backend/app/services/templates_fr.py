@@ -37,15 +37,17 @@ PREPARATION_FR = {
 
 
 def _interview_block(iv: dict) -> str:
-    """iv: {type, date, start, end, location, assessors: [(name, skill)]}"""
+    """iv: {type, date, start, end, location, preparation, assessors: [(name, skill)],
+    confirm_url, reschedule_url}"""
     people = "\n".join(f"    - {name} ({skill})" for name, skill in iv["assessors"])
     return (
         f"  {INTERVIEW_TYPE_FR[iv['type']]}\n"
         f"  Date : {iv['date']}, de {iv['start']} à {iv['end']}\n"
         f"  Lieu ou lien : {iv['location']}\n"
         f"  Vous rencontrerez :\n{people}\n"
-        f"  À préparer : {PREPARATION_FR[iv['type']]}\n"
+        f"  À préparer : {iv.get('preparation') or PREPARATION_FR[iv['type']]}\n"
         f"  Confirmer votre présence : {iv['confirm_url']}\n"
+        f"  Demander un autre horaire : {iv['reschedule_url']}\n"
     )
 
 
@@ -84,6 +86,18 @@ def evaluation_reminder(assessor_name: str, candidate_name: str, when: str) -> t
         f"Bonjour {assessor_name},\n\n"
         f"Votre rapport d'évaluation pour l'entretien avec {candidate_name} ({when}) "
         "n'a pas encore été soumis. Merci de le compléter et de le soumettre.\n\n"
+        "Doxa"
+    )
+    return subject, body
+
+
+def candidate_reminder(candidate_name: str, job_title: str, iv: dict) -> tuple[str, str]:
+    subject = f"Doxa : rappel de votre entretien demain ({job_title})"
+    body = (
+        f"Bonjour {candidate_name},\n\n"
+        f"Nous vous rappelons votre entretien pour le poste « {job_title} » :\n\n"
+        f"{_interview_block(iv)}\n"
+        "À très bientôt.\n\n"
         "Doxa"
     )
     return subject, body

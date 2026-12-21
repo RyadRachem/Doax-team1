@@ -29,6 +29,8 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
     "interview.propose": frozenset({_IE}),
     "assessor.calendar_view": frozenset({_IE}),  # busy blocks only
     "assessor.find_available": frozenset({_IE}),
+    "reschedule_request.read": frozenset({_IE}),
+    "reschedule_request.resolve": frozenset({_IE}),
     # Assessor
     "assessor.my_interviews": frozenset({_AS}),
     "assessor.evaluate": frozenset({_AS}),

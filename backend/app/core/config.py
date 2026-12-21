@@ -6,6 +6,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_JWT_SECRET = "change-me-change-me-change-me-change-me"
 DEFAULT_HR_PASSWORD = "change-me-now"
+DEFAULT_LINK_SECRET = "change-me-link-secret-change-me-link-secret"
 
 
 class Settings(BaseSettings):
@@ -51,6 +52,9 @@ class Settings(BaseSettings):
     # Base URL of the web app, used in links sent to candidates.
     public_app_url: str = "http://localhost:3000"
     password_min_length: int = 10
+    # Candidate response links (HMAC-SHA256). Valid until the earlier of TTL or interview start.
+    link_signing_secret: str = DEFAULT_LINK_SECRET
+    link_ttl_days: int = 14
 
     @property
     def docs_enabled(self) -> bool:
@@ -70,6 +74,11 @@ class Settings(BaseSettings):
             problems = []
             if self.jwt_secret == DEFAULT_JWT_SECRET or len(self.jwt_secret) < 32:
                 problems.append("JWT_SECRET is default or shorter than 32 characters")
+            if (
+                self.link_signing_secret == DEFAULT_LINK_SECRET
+                or len(self.link_signing_secret) < 32
+            ):
+                problems.append("LINK_SIGNING_SECRET is default or shorter than 32 characters")
             if self.first_hr_password == DEFAULT_HR_PASSWORD:
                 problems.append("FIRST_HR_PASSWORD is the default")
             if problems:

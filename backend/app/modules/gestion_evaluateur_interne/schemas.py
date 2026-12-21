@@ -367,3 +367,67 @@ class InterviewProposalIn(Strict):
         if not 15 <= minutes <= 480:
             raise ValueError("duration_out_of_range")
         return self
+
+
+# ---- candidate links and reschedule requests ----
+
+
+class LinkViewOut(BaseModel):
+    """What the candidate sees when opening a link. Opening changes nothing."""
+
+    purpose: Literal["confirm", "request"]
+    language: Literal["fr", "en"]
+    status: str
+    type: str
+    starts_at: datetime
+    ends_at: datetime
+    location: str
+    preparation: str | None
+    already_confirmed: bool
+    can_confirm: bool
+    can_request_change: bool
+
+
+class PreferredSlot(Strict):
+    starts_at: AwareDatetime
+    ends_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def _period(self) -> "PreferredSlot":
+        if self.ends_at <= self.starts_at:
+            raise ValueError("end_before_start")
+        return self
+
+
+class ChangeRequestIn(Strict):
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    preferred_slots: list[PreferredSlot] = Field(default_factory=list, max_length=5)
+
+
+class ChangeRequestAck(BaseModel):
+    id: str
+    status: str
+    created_at: datetime
+
+
+class RescheduleRequestOut(BaseModel):
+    id: str
+    interview_id: str
+    application_id: str
+    candidate: CandidateRef
+    interview_status: str
+    interview_starts_at: datetime
+    interview_ends_at: datetime
+    message: str
+    preferred_slots: list[dict]
+    status: str
+    resolution: str | None
+    resolution_note: str | None
+    resolved_by: str | None
+    resolved_at: datetime | None
+    created_at: datetime
+
+
+class RescheduleResolveIn(Strict):
+    resolution: Literal["rescheduled", "kept", "cancelled", "other"]
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None = None

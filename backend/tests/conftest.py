@@ -14,6 +14,7 @@ os.environ["DB_SCHEMA"] = "doxa_test"
 os.environ["APP_ENV"] = "test"
 os.environ["EMAIL_BACKEND"] = "memory"
 os.environ["JWT_SECRET"] = "test-secret-test-secret-test-secret-123456"
+os.environ["LINK_SIGNING_SECRET"] = "test-link-secret-test-link-secret-123456"
 os.environ["ALLOWED_HOSTS"] = "testserver,localhost"
 os.environ["CORS_ORIGINS"] = "http://localhost:3000"
 

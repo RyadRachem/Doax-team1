@@ -43,13 +43,13 @@ def test_plan_interview_queues_invitation(client, w, mail, db):  # noqa: F811
 def test_candidate_confirms_with_the_token(client, w, mail):  # noqa: F811
     iv = planned(client, w, 0, at(w.day, 10), [("archi", "amel")])
     token = token_from(mail.outbox[0]["body"])
-    r = client.post(f"/public/candidate/{token}/confirm-interview")
+    r = client.post(f"/public/interview-links/{token}/confirm")
     assert r.status_code == 200 and r.json()["status"] == "confirmed"
-    again = client.post(f"/public/candidate/{token}/confirm-interview")
+    again = client.post(f"/public/interview-links/{token}/confirm")
     assert again.status_code == 200  # idempotent
     got = client.get(f"/evaluation/interviews/{iv['id']}", headers=w.h["ie"]).json()
     assert got["status"] == "confirmed" and got["confirmed_at"]
-    assert client.post("/public/candidate/" + "x" * 40 + "/confirm-interview").status_code == 404
+    assert client.post("/public/interview-links/" + "x" * 40 + "/confirm").status_code == 404
 
 
 def test_suggestions_are_ranked_with_reasons(client, w):  # noqa: F811

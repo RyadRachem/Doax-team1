@@ -61,7 +61,7 @@ def test_withdrawal_rules(client, w):  # noqa: F811
 
 def test_option_a_replace_same_slot_without_notifying_the_candidate(client, w, mail):  # noqa: F811
     iv = planned(client, w, 0, at(w.day, 10), [("archi", "amel"), ("bdd", "chafia")])
-    client.post(f"/public/candidate/{token_from(mail.outbox[0]['body'])}/confirm-interview")
+    client.post(f"/public/interview-links/{token_from(mail.outbox[0]['body'])}/confirm")
     _withdraw(client, w, iv, "amel")
     mail.outbox.clear()
     version = _iv(client, w, iv)["version"]
@@ -110,7 +110,7 @@ def test_option_a_goes_back_to_invited_when_never_confirmed(client, w):  # noqa:
 def test_option_b_new_slot_new_token_one_email(client, w, mail, db):  # noqa: F811
     iv = planned(client, w, 0, at(w.day, 10), [("archi", "amel"), ("bdd", "chafia")])
     old_token = token_from(mail.outbox[0]["body"])
-    client.post(f"/public/candidate/{old_token}/confirm-interview")
+    client.post(f"/public/interview-links/{old_token}/confirm")
     _withdraw(client, w, iv, "chafia")
     mail.outbox.clear()
     r = _apply(
@@ -133,11 +133,10 @@ def test_option_b_new_slot_new_token_one_email(client, w, mail, db):  # noqa: F8
     assert [m["to"] for m in mail.outbox] == ["candidat1@example.org"]
     assert "nouvel horaire" in mail.outbox[0]["subject"]
     # the old token no longer works, the new one does
-    assert client.post(f"/public/candidate/{old_token}/confirm-interview").status_code == 404
+    assert client.post(f"/public/interview-links/{old_token}/confirm").status_code == 410
     new_token = token_from(mail.outbox[0]["body"])
     assert (
-        client.post(f"/public/candidate/{new_token}/confirm-interview").json()["status"]
-        == "confirmed"
+        client.post(f"/public/interview-links/{new_token}/confirm").json()["status"] == "confirmed"
     )
     # the old slot is released: Amel can be booked there again
     planned(client, w, 1, at(w.day, 10), [("archi", "amel")])

@@ -14,6 +14,7 @@ PREFIXES = {
     "availability": "avl",
     "unavailability": "una",
     "notification": "ntf",
+    "reschedule_request": "rrq",
     "audit": "aud",
 }
 

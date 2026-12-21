@@ -359,3 +359,14 @@ def respond_to_assignment(a: InterviewAssignment, response: str, at) -> None:
         a.status = "withdrawn"
         a.withdrawal_reason = "declined"
         a.withdrawn_at = at
+
+
+def resolve_reschedule_request(req, resolution: str, note: str | None, actor_id: int, at) -> None:
+    """A candidate's request for another time is closed by the evaluator (open -> resolved)."""
+    if req.status != "open":
+        raise AppError(409, "already_resolved", "This request was already resolved")
+    req.status = "resolved"
+    req.resolution = resolution
+    req.resolution_note = note
+    req.resolved_by = actor_id
+    req.resolved_at = at

@@ -8,11 +8,13 @@ from app.dependencies.db import DbSession
 from app.dependencies.pagination import PageParams
 from app.dependencies.scope import CurrentScope
 from app.models import User
-from app.modules.gestion_evaluateur_interne import service
+from app.modules.gestion_evaluateur_interne import candidate_links, service
 from app.modules.gestion_evaluateur_interne.schemas import (
     AssessorOut,
     AssessorPage,
     AssessorSkillsUpdate,
+    ChangeRequestAck,
+    ChangeRequestIn,
     CheckOut,
     ConfirmOut,
     DashboardOut,
@@ -21,10 +23,13 @@ from app.modules.gestion_evaluateur_interne.schemas import (
     InterviewPage,
     InterviewPlan,
     InterviewUpdate,
+    LinkViewOut,
     RemindOut,
     ReplanApplyIn,
     ReplanApplyOut,
     ReplanItemOut,
+    RescheduleRequestOut,
+    RescheduleResolveIn,
     SkillCreate,
     SkillOut,
     SlotOut,
@@ -261,4 +266,71 @@ def confirm_interview(token: Annotated[str, Path(min_length=20, max_length=200)]
     iv = service.confirm_by_token(db, token)
     return ConfirmOut(
         status=iv.status, starts_at=iv.starts_at, ends_at=iv.ends_at, location=iv.location
+    )
+
+
+# ---- signed candidate links (no account: the link is the credential) ----
+
+LinkToken = Annotated[str, Path(min_length=40, max_length=600)]
+
+
+@public_router.get("/interview-links/{token}", response_model=LinkViewOut)
+def open_link(token: LinkToken, db: DbSession):
+    """Displays the interview. Never changes anything (e-mail scanners open links)."""
+    return candidate_links.view(db, token)
+
+
+@public_router.post("/interview-links/{token}/confirm", response_model=ConfirmOut)
+def confirm_by_link(token: LinkToken, db: DbSession):
+    """ "Confirm my slot" button."""
+    iv = candidate_links.confirm(db, token)
+    return ConfirmOut(
+        status=iv.status, starts_at=iv.starts_at, ends_at=iv.ends_at, location=iv.location
+    )
+
+
+@public_router.post(
+    "/interview-links/{token}/request-change", response_model=ChangeRequestAck, status_code=201
+)
+def request_change_by_link(token: LinkToken, body: ChangeRequestIn, db: DbSession):
+    """ "Request another time" button: stored for the evaluator; the interview is unchanged."""
+    return candidate_links.request_change(db, token, body)
+
+
+# ---- reschedule requests (evaluator, and the agent with his token) ----
+
+
+@router.get("/reschedule-requests", response_model=list[RescheduleRequestOut])
+def list_reschedule_requests(
+    _: allowed("reschedule_request.read"),
+    scope: CurrentScope,
+    db: DbSession,
+    status: Literal["open", "resolved", "all"] = "open",
+):
+    return candidate_links.list_requests(db, scope, status)
+
+
+@router.get("/reschedule-requests/{request_id}", response_model=RescheduleRequestOut)
+def get_reschedule_request(
+    request_id: Ref, _: allowed("reschedule_request.read"), scope: CurrentScope, db: DbSession
+):
+    return candidate_links.get_request(db, scope, request_id)
+
+
+@router.post("/reschedule-requests/{request_id}/resolve", response_model=RescheduleRequestOut)
+def resolve_reschedule_request(
+    request_id: Ref,
+    body: RescheduleResolveIn,
+    actor: allowed("reschedule_request.resolve"),
+    scope: CurrentScope,
+    db: DbSession,
+    key: OptionalKey = None,
+):
+    return idempotency.run(
+        db,
+        user_id=actor.id,
+        key=key,
+        endpoint="POST /evaluation/reschedule-requests/{id}/resolve",
+        payload={"request_id": request_id, "body": body.model_dump(mode="json")},
+        work=lambda: candidate_links.resolve(db, scope, actor, request_id, body),
     )

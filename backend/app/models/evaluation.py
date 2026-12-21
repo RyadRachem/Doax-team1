@@ -4,6 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
     BigInteger,
     CheckConstraint,
     DateTime,
@@ -161,6 +162,8 @@ class Interview(TimestampMixin, Base):
     confirmation_token_hash: Mapped[str | None] = mapped_column(String(64), unique=True)
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
+    # Goes up on every candidate-facing change: links signed with an older value are refused.
+    link_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
     assignments: Mapped[list["InterviewAssignment"]] = relationship(
         order_by="InterviewAssignment.id", viewonly=True
@@ -259,3 +262,40 @@ class EvaluationScore(Base):
     skill_id: Mapped[int] = mapped_column(ForeignKey("skills.id"))
     score: Mapped[int | None] = mapped_column(Integer)  # nullable while the draft is incomplete
     observation: Mapped[str | None] = mapped_column(Text)
+
+
+RESCHEDULE_REQUEST_RESOLUTIONS = ("rescheduled", "kept", "cancelled", "other")
+
+
+class RescheduleRequest(Base):
+    """A candidate's "request another time", sent from a signed link. The interview itself is
+    unchanged until the evaluator decides."""
+
+    __tablename__ = "reschedule_requests"
+    __table_args__ = (
+        CheckConstraint("status IN ('open','resolved')", name="status"),
+        CheckConstraint(
+            f"resolution IS NULL OR resolution IN {_in(RESCHEDULE_REQUEST_RESOLUTIONS)}",
+            name="resolution",
+        ),
+        CheckConstraint(
+            "status = 'open' OR (resolution IS NOT NULL AND resolved_at IS NOT NULL)",
+            name="resolved",
+        ),
+        Index("ix_reschedule_requests_interview_status", "interview_id", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    public_id: Mapped[str] = mapped_column(
+        String(40), unique=True, default=lambda: new_public_id("rrq")
+    )
+    interview_id: Mapped[int] = mapped_column(ForeignKey("interviews.id"))
+    interview_link_version: Mapped[int] = mapped_column(Integer)
+    message: Mapped[str] = mapped_column(Text)
+    preferred_slots: Mapped[list] = mapped_column(JSON, default=list)
+    status: Mapped[str] = mapped_column(String(10), default="open")
+    resolution: Mapped[str | None] = mapped_column(String(20))
+    resolution_note: Mapped[str | None] = mapped_column(Text)
+    resolved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

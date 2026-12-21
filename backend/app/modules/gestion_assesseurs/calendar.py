@@ -167,10 +167,10 @@ def accept(db: Session, me: User, public_id: str) -> CalendarEvent:
     )
     if waiting is None:
         # Every assessor accepted: invite the candidate (e-mail sent after commit).
-        token = _new_token(iv)
+        _new_token(iv)  # marks the interview as invited
         move_interview(db, iv, "invited", me.id, "all_assessors_accepted")
         db.flush()
-        send_invitation(db, iv, token)
+        send_invitation(db, iv)
         notify(
             db,
             {iv.planned_by},

@@ -1,6 +1,9 @@
-# Local services for development and tests.
-#   docker compose up -d          -> PostgreSQL 18 on localhost:5433, Mailpit on 1025 (SMTP) / 8025 (web UI)
-#   docker compose --profile full up -d --build   -> also runs the API on localhost:8000
+# Whole stack in one command:
+#   docker compose up -d --build
+#     api      -> http://localhost:8000 (migrates and seeds at start)
+#     db       -> PostgreSQL 18 on localhost:5433
+#     mailpit  -> SMTP 1025, web UI http://localhost:8025
+# Only the database and Mailpit (to run the API from the venv):  docker compose up -d db mailpit
 # Host port 5433 avoids the PostgreSQL Windows service already listening on 5432.
 name: doxa
 
@@ -26,8 +29,9 @@ services:
 
   api:
     build: ./backend
-    profiles: ["full"]
-    env_file: ./backend/.env
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-doxa}:${POSTGRES_PASSWORD:-doxa}@db:5432/${POSTGRES_DB:-doxa}
       DB_HOSTADDR: ""
@@ -36,7 +40,15 @@ services:
       ALLOWED_HOSTS: localhost,127.0.0.1
     depends_on:
       db: {condition: service_healthy}
+      mailpit: {condition: service_started}
     ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
 
 volumes:
   pgdata:

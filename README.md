@@ -9,3 +9,22 @@ doxa-recruitment/
 ├── docs/             # API contracts (JSON/Swagger) & Figma links
 └── docker-compose.yml
 ```
+
+## Run the backend (Docker)
+
+```bash
+docker compose up -d --build     # database + Mailpit + API (migrates and seeds at start)
+docker compose logs -f api       # follow the API logs
+docker compose down              # stop everything (data is kept in the pgdata volume)
+docker compose down -v           # stop and erase the database
+```
+
+| Service | URL |
+|---|---|
+| API | http://localhost:8000 (Swagger: http://localhost:8000/docs) |
+| PostgreSQL 18 | localhost:5433, user/password/db `doxa` |
+| Mailpit (emails) | http://localhost:8025 |
+
+Seed accounts: `hr@doxa.local` (password `FIRST_HR_PASSWORD` in `backend/.env`), and
+`manager@`, `recruiter@`, `evaluator@`, `assessor@doxa.local` (password `SEED_DEMO_PASSWORD`).
+Copy `backend/.env.example` to `backend/.env` first on a new machine.

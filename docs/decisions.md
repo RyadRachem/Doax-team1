@@ -18,3 +18,7 @@
 | D14 | A request snapshot is stored on every submission (`request_versions`). | "Old versions visible" after a return. |
 | D15 | The missing-list email is sent in the request thread, in its own transaction. SMTP errors are logged as `failed` and a failed attempt does not count as "already sent". | The 422 rolls the request back; failed sends must be retriable. |
 | D16 | In-app notifications (e.g. to the manager when HR returns a request) are not built yet; they arrive in phase 8. | Phase plan. |
+| D17 | Request stage 3->4 on posting approval and 4->5 on strategy approval, through `STAGE_TABLE` (same engine). Each stage move is written to `status_history` as `request_stage`. | The only stage moves listed in section 7 start at 5; these two follow from the brief's step order. |
+| D18 | The posting is created explicitly (`POST .../posting`) and pre-filled: title and responsibilities from the request, location from the positions, qualifications from the must-have skills, required documents `["cv"]`. | "Posting pre-filled from the approved request". |
+| D19 | Grid: editable in place until locked; after the lock, PUT with a reason creates version N+1 (locked at once) and keeps N. Effects on evaluations and assessors are wired in `services/grid_effects.py`, completed in phases 7 and 8. Weights are shown, no total is ever computed. | R6, section 1b. |
+| D20 | Strategy actions are marked done by channel index; nothing is published. | "mark actions done (no real publishing)". |

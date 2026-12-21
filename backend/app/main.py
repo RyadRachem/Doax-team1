@@ -18,6 +18,7 @@ from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.modules.gestion_auth.router import protected_router as auth_protected
 from app.modules.gestion_auth.router import public_router as auth_public
 from app.modules.gestion_manager.router import router as requests_router
+from app.modules.gestion_recruteur.router import router as recruiter_router
 from app.modules.gestion_rh.assignments_router import router as assignments_router
 from app.modules.gestion_rh.review_router import router as review_router
 from app.modules.gestion_rh.router import router as users_router
@@ -25,6 +26,7 @@ from app.modules.gestion_rh.router import router as users_router
 TAGS = [
     {"name": "gestion_auth", "description": "Login, tokens, password"},
     {"name": "gestion_manager", "description": "Manager: requests, grid, opinions"},
+    {"name": "gestion_recruteur", "description": "Recruiter: posting, strategy, applications"},
     {"name": "gestion_rh", "description": "HR: users, assignments, audit"},
     {"name": "system", "description": "Health"},
 ]
@@ -86,6 +88,7 @@ def create_app() -> FastAPI:
     app.include_router(requests_router)
     app.include_router(review_router)
     app.include_router(assignments_router)
+    app.include_router(recruiter_router)
     return app
 
 

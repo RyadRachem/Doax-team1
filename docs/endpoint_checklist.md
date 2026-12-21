@@ -33,3 +33,22 @@ Auth = authentication, Own = ownership/assignment, Stage = workflow stage. "n/a"
 | POST /assignments | JWT | hr | n/a | request approved | strict, role match, period | 403, 404, 409, 422 | test_assignment_validation, test_overlapping_*, test_only_hr_manages_assignments |
 | GET /assignments | JWT | any | HR all, others own | n/a | paging, filters | 401, 422 | test_listing_assignments_* |
 | PATCH /assignments/{id} | JWT | hr | n/a | n/a | version, end after start | 403, 404, 409, 422 | test_expired_assignment_removes_access, test_update_assignment_version_and_unknown |
+
+## Phase 3
+
+| Endpoint | Auth | Role | Own | Stage | Input validation | Errors | Tests |
+|---|---|---|---|---|---|---|---|
+| POST /requests/{id}/posting | JWT | recruiter | assignment | 3 | n/a | 403, 404, 409 | test_posting_is_prefilled_from_the_request, test_posting_create_rules, test_posting_on_unapproved_request_is_invisible |
+| GET /requests/{id}/posting | JWT | manager, hr, recruiter | scope | any | n/a | 403, 404 | test_posting_not_created_yet_404, test_posting_review_loop_and_stage_advance |
+| PATCH /requests/{id}/posting | JWT | recruiter | assignment | 3, draft or returned | strict, doc type allowlist, version | 404, 409, 422 | test_posting_edit_validation_and_versioning |
+| POST /requests/{id}/posting/submit | JWT | recruiter | assignment | 3 | version, completeness | 409, 422 + email | test_posting_incomplete_submit_emails_the_recruiter_once |
+| POST /requests/{id}/posting/approve, /return | JWT | hr | all | 3, submitted | version, comment for return | 403, 409, 422 | test_posting_review_loop_and_stage_advance |
+| GET /requests/{id}/posting/versions | JWT | manager, hr, recruiter | scope | any | n/a | 404 | test_posting_review_loop_and_stage_advance |
+| POST /requests/{id}/strategy | JWT | recruiter | assignment | 4 | n/a | 409 | test_strategy_waits_for_stage_4 |
+| GET, PATCH /requests/{id}/strategy | JWT | readers / recruiter | scope | 4 for edits | strict channels, version | 404, 409, 422 | test_strategy_needs_channels_with_justification |
+| POST /requests/{id}/strategy/submit | JWT | recruiter | assignment | 4 | completeness | 422 + email | test_strategy_needs_channels_with_justification |
+| POST /requests/{id}/strategy/approve, /return | JWT | hr | all | 4, submitted | version, comment | 403, 409, 422 | test_strategy_approval_moves_to_stage_5_*, test_strategy_return_loop |
+| POST /requests/{id}/strategy/channels/{index}/done | JWT | recruiter | assignment | approved strategy, stage >= 5 | index range, version | 403, 404, 409, 422 | test_strategy_approval_moves_to_stage_5_*, test_strategy_cannot_be_carried_out_before_approval |
+| GET /requests/{id}/grid | JWT | staff | scope | any | n/a | 403, 404 | test_manager_builds_grid_after_approval, test_grid_roles_and_scope |
+| GET /requests/{id}/grid/versions | JWT | manager, hr | scope | any | n/a | 404 | test_locked_grid_needs_a_reason_and_creates_a_new_version |
+| PUT /requests/{id}/grid | JWT | manager | owner | approved | criteria, weights, scale, meanings, skill belongs to request, version, reason after lock | 403, 404, 409, 422 | test_grid_validation_422, test_grid_skill_must_belong_to_the_request, test_grid_edit_before_lock_*, test_locked_grid_* |

@@ -173,3 +173,60 @@ class Tracking(BaseModel):
     waiting_on: str | None
     checklist: list[ChecklistStep]
     history: list[HistoryEntry]
+
+
+# ---- Evaluation grid ----
+class CriterionIn(Strict):
+    label: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    skill: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+        | None
+    ) = None
+    weight: int = Field(ge=1, le=100)
+    scale_max: int = Field(default=5, ge=2, le=20)
+    score_meanings: dict[
+        str, Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    ] = Field(default_factory=dict, max_length=20)
+
+    @model_validator(mode="after")
+    def _meanings_within_scale(self):
+        for key in self.score_meanings:
+            if not key.isdigit() or not 0 <= int(key) <= self.scale_max:
+                raise ValueError("score_meaning_outside_scale")
+        return self
+
+
+class GridIn(Strict):
+    version: int | None = Field(default=None, ge=1)
+    change_reason: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+        | None
+    ) = None
+    criteria: list[CriterionIn] = Field(min_length=1, max_length=30)
+
+    @model_validator(mode="after")
+    def _unique_labels(self):
+        labels = [normalize_name(c.label) for c in self.criteria]
+        if len(set(labels)) != len(labels):
+            raise ValueError("duplicate_criterion")
+        return self
+
+
+class CriterionOut(BaseModel):
+    id: str
+    label: str
+    skill: str | None
+    weight: int
+    scale_max: int
+    score_meanings: dict[str, str]
+
+
+class GridOut(BaseModel):
+    id: str
+    request_id: str
+    version_no: int
+    locked: bool
+    locked_at: datetime | None
+    change_reason: str | None
+    version: int
+    criteria: list[CriterionOut]

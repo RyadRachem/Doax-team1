@@ -69,7 +69,100 @@ REQUEST_TRANSITIONS: list[Transition] = [
     Transition("request", "approved", "close", _roles(Role.HR), "closed"),
 ]
 
-TABLE: list[Transition] = [*REQUEST_TRANSITIONS]
+
+def check_posting_complete(obj: Any, ctx: dict) -> None:
+    from app.services.missing import IncompleteSubmissionError
+    from app.services.workflow.postings import posting_missing_items
+
+    missing = posting_missing_items(obj)
+    if missing:
+        raise IncompleteSubmissionError(missing)
+
+
+def check_strategy_complete(obj: Any, ctx: dict) -> None:
+    from app.services.missing import IncompleteSubmissionError
+    from app.services.workflow.postings import strategy_missing_items
+
+    missing = strategy_missing_items(obj)
+    if missing:
+        raise IncompleteSubmissionError(missing)
+
+
+def _review_cycle(entity: str, author: Role, guard: Guard) -> list[Transition]:
+    """draft -> submitted -> approved | returned; returned -> submitted."""
+    return [
+        Transition(entity, "draft", "submit", _roles(author), "submitted", guard),
+        Transition(entity, "returned", "submit", _roles(author), "submitted", guard),
+        Transition(entity, "submitted", "approve", _roles(Role.HR), "approved"),
+        Transition(entity, "submitted", "return", _roles(Role.HR), "returned"),
+    ]
+
+
+POSTING_TRANSITIONS = _review_cycle("posting", Role.RECRUITER, check_posting_complete)
+STRATEGY_TRANSITIONS = _review_cycle("strategy", Role.RECRUITER, check_strategy_complete)
+
+TABLE: list[Transition] = [*REQUEST_TRANSITIONS, *POSTING_TRANSITIONS, *STRATEGY_TRANSITIONS]
+
+
+@dataclass(frozen=True)
+class StageTransition:
+    from_stage: int
+    action: str
+    roles: frozenset[Role]
+    to_stage: int
+
+
+# The request stage moves only through these explicit actions.
+STAGE_TABLE: list[StageTransition] = [
+    StageTransition(3, "posting_approved", _roles(Role.HR), 4),
+    StageTransition(4, "strategy_approved", _roles(Role.HR), 5),
+]
+
+
+def require_stage(req: Any, *stages: int) -> None:
+    if req.status != "approved" or req.stage not in stages:
+        raise AppError(
+            409,
+            "wrong_stage",
+            "This action is not allowed at the current stage",
+            [{"status": req.status, "stage": req.stage, "expected": list(stages)}],
+        )
+
+
+def advance_stage(db: Session, req: Any, action: str, actor: User) -> StageTransition:
+    row = next((t for t in STAGE_TABLE if t.action == action and t.from_stage == req.stage), None)
+    if row is None or req.status != "approved":
+        raise AppError(
+            409,
+            "wrong_stage",
+            "This action is not allowed at the current stage",
+            [{"stage": req.stage, "action": action}],
+        )
+    if actor.role not in row.roles:
+        raise forbidden("wrong_role", "Your role cannot perform this action")
+    old = req.stage
+    req.stage = row.to_stage
+    req.version += 1
+    db.add(
+        StatusHistory(
+            entity_type="request_stage",
+            entity_id=req.id,
+            from_status=str(old),
+            to_status=str(row.to_stage),
+            actor_id=actor.id,
+            reason=action,
+        )
+    )
+    audit.record(
+        db,
+        actor_id=actor.id,
+        action=f"request_stage_{action}",
+        entity_type="request",
+        entity_id=req.public_id,
+        before={"stage": old},
+        after={"stage": row.to_stage},
+    )
+    return row
 
 
 def apply(

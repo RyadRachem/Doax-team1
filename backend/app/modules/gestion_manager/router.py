@@ -158,3 +158,26 @@ def add_comment(
         body=c.body,
         created_at=c.created_at,
     )
+
+
+# ---- Evaluation grid ----
+from app.modules.gestion_manager import grid as grid_service  # noqa: E402
+from app.modules.gestion_manager.schemas import GridIn, GridOut  # noqa: E402
+
+
+@router.get("/{request_id}/grid", response_model=GridOut)
+def get_grid(request_id: str, _: Staff, scope: CurrentScope, db: DbSession):
+    req, g = grid_service.get_grid(db, scope, request_id)
+    return grid_service.grid_out(db, req, g)
+
+
+@router.get("/{request_id}/grid/versions", response_model=list[GridOut])
+def grid_versions(request_id: str, _: ManagerOrHr, scope: CurrentScope, db: DbSession):
+    req = service.get_request(db, scope, request_id)
+    return [grid_service.grid_out(db, req, g) for g in grid_service.all_versions(db, req.id)]
+
+
+@router.put("/{request_id}/grid", response_model=GridOut)
+def save_grid(request_id: str, body: GridIn, actor: Manager, scope: CurrentScope, db: DbSession):
+    req, g = grid_service.save_grid(db, scope, actor, request_id, body)
+    return grid_service.grid_out(db, req, g)

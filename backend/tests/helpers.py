@@ -63,3 +63,71 @@ def assign(client, hr_headers, user, req: dict, role: str, **extra):
 
 def iso(delta_hours: float) -> str:
     return (datetime.now(UTC) + timedelta(hours=delta_hours)).isoformat()
+
+
+POSTING_COMPLETE = {
+    "employment_terms": "CDI, 39h, salaire selon grille",
+    "required_documents": ["cv", "cover_letter"],
+}
+
+
+def create_posting(client, rh, req):
+    r = client.post(f"/requests/{req['id']}/posting", headers=rh)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def approved_posting(client, rh, hh, req) -> dict:
+    """Recruiter fills and submits the posting, HR approves it: request goes to stage 4."""
+    p = create_posting(client, rh, req)
+    p = client.patch(
+        f"/requests/{req['id']}/posting",
+        json={"version": p["version"], **POSTING_COMPLETE},
+        headers=rh,
+    ).json()
+    p = client.post(
+        f"/requests/{req['id']}/posting/submit", json={"version": p["version"]}, headers=rh
+    ).json()
+    r = client.post(
+        f"/requests/{req['id']}/posting/approve", json={"version": p["version"]}, headers=hh
+    )
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def approved_strategy(client, rh, hh, req) -> dict:
+    """Stage 4 -> 5."""
+    s = client.post(f"/requests/{req['id']}/strategy", headers=rh).json()
+    s = client.patch(
+        f"/requests/{req['id']}/strategy",
+        json={
+            "version": s["version"],
+            "channels": [
+                {"name": "LinkedIn", "justification": "Profils data"},
+                {"name": "Université", "justification": "Jeunes diplômés"},
+            ],
+        },
+        headers=rh,
+    ).json()
+    s = client.post(
+        f"/requests/{req['id']}/strategy/submit", json={"version": s["version"]}, headers=rh
+    ).json()
+    r = client.post(
+        f"/requests/{req['id']}/strategy/approve", json={"version": s["version"]}, headers=hh
+    )
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+GRID = {
+    "criteria": [
+        {
+            "label": "Maîtrise SQL",
+            "skill": "sql",
+            "weight": 3,
+            "scale_max": 5,
+            "score_meanings": {"1": "Notions", "5": "Expert"},
+        },
+        {"label": "Communication", "weight": 1, "scale_max": 4},
+    ]
+}

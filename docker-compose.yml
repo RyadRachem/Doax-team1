@@ -1,28 +1,42 @@
-# Local services. Written but not run on the dev machine (Docker is not installed there).
-# The project database in use today is PostgreSQL on Neon; this Postgres is the offline equivalent.
+# Local services for development and tests.
+#   docker compose up -d          -> PostgreSQL 18 on localhost:5433, Mailpit on 1025 (SMTP) / 8025 (web UI)
+#   docker compose --profile full up -d --build   -> also runs the API on localhost:8000
+# Host port 5433 avoids the PostgreSQL Windows service already listening on 5432.
+name: doxa
+
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
-      POSTGRES_USER: doxa
-      POSTGRES_PASSWORD: doxa
-      POSTGRES_DB: doxa
-    ports: ["5432:5432"]
+      POSTGRES_USER: ${POSTGRES_USER:-doxa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-doxa}
+      POSTGRES_DB: ${POSTGRES_DB:-doxa}
+    ports: ["${POSTGRES_PORT:-5433}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U doxa -d doxa"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 20
+
   mailpit:
     image: axllent/mailpit
     ports: ["1025:1025", "8025:8025"]
+
   api:
     build: ./backend
     profiles: ["full"]
     env_file: ./backend/.env
     environment:
-      DATABASE_URL: postgresql+psycopg://doxa:doxa@db:5432/doxa
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-doxa}:${POSTGRES_PASSWORD:-doxa}@db:5432/${POSTGRES_DB:-doxa}
       DB_HOSTADDR: ""
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      ALLOWED_HOSTS: localhost,127.0.0.1
     depends_on:
       db: {condition: service_healthy}
     ports: ["8000:8000"]
+
+volumes:
+  pgdata:

@@ -1,0 +1,218 @@
+.rc-login {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  min-height: 100dvh;
+  background-color: var(--bg);
+}
+
+.rc-login__brand-panel {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--navy-900);
+  color: var(--text-on-navy);
+  padding: var(--space-12);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.rc-login__brand-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-12);
+  max-width: 440px;
+}
+
+.rc-login__logo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.rc-login__wordmark {
+  font-size: 22px;
+  line-height: 28px;
+  font-weight: 700;
+  color: var(--text-on-navy);
+}
+
+.rc-login__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.rc-login__headline {
+  color: var(--text-on-navy);
+}
+
+.rc-login__subtext {
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  color: var(--text-on-navy-muted);
+}
+
+.rc-login__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.rc-login__pill {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background-color: var(--navy-800);
+  border: 1px solid var(--border-on-navy);
+  color: var(--text-on-navy);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
+  font-weight: 500;
+}
+
+.rc-login__motif-wrap {
+  position: absolute;
+  right: -180px;
+  bottom: -150px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.rc-login__form-panel {
+  background-color: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8);
+}
+
+.rc-login__card {
+  width: 100%;
+  max-width: 440px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-8);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.rc-login__card-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.rc-login__card-sub {
+  color: var(--text-muted);
+}
+
+.rc-login__alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background-color: var(--status-rejected-bg);
+  border: 1px solid var(--status-rejected-border);
+  color: var(--status-rejected-text);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
+  font-weight: 500;
+}
+
+.rc-login__alert svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.rc-login__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.rc-login__toggle-pw {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  color: var(--text-muted);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.rc-login__toggle-pw:hover {
+  background-color: var(--lavender-100);
+  color: var(--navy-900);
+}
+
+.rc-login__actions-meta {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rc-login__forgot {
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
+  font-weight: 600;
+  color: var(--navy-900);
+  padding: var(--space-1) 0;
+}
+
+.rc-login__forgot:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 1023px) {
+  .rc-login {
+    grid-template-columns: 44% 56%;
+  }
+
+  .rc-login__brand-panel {
+    padding: var(--space-8);
+  }
+}
+
+@media (max-width: 767px) {
+  .rc-login {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .rc-login__brand-panel {
+    padding: var(--space-6);
+  }
+
+  .rc-login__brand-content {
+    gap: var(--space-4);
+    max-width: none;
+  }
+
+  .rc-login__headline {
+    font-size: var(--text-h1-size);
+    line-height: var(--text-h1-lh);
+  }
+
+  .rc-login__subtext,
+  .rc-login__pills,
+  .rc-login__motif-wrap {
+    display: none;
+  }
+
+  .rc-login__form-panel {
+    padding: var(--space-6);
+    align-items: flex-start;
+  }
+
+  .rc-login__card {
+    max-width: none;
+    padding: var(--space-6);
+  }
+}

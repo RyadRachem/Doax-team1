@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react';
+import { Outlet, useNavigate } from 'react-router-dom';
+import { Menu } from 'lucide-react';
+import { useAuth } from '../auth/useAuth.js';
+import { getRoleMeta } from '../config/navConfig.js';
+import { CirclesMark } from '../components/CirclesMark.jsx';
+import { Avatar } from '../components/Avatar.jsx';
+import { Sidebar } from './Sidebar.jsx';
+import { Header } from './Header.jsx';
+import { AiPanel } from './AiPanel.jsx';
+import './AppShell.css';
+
+export function AppShell() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const roleMeta = getRoleMeta(user?.role);
+
+  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [isAiOpen, setIsAiOpen] = useState(false);
+
+  // Ferme le panneau IA si le rôle actif ne dispose pas d'assistant IA
+  const canUseAi = Boolean(roleMeta?.hasAiPanel);
+  const effectiveAiOpen = canUseAi && isAiOpen;
+
+  useEffect(() => {
+    if (!isMobileNavOpen) return undefined;
+    function handleEscape(event) {
+      if (event.key === 'Escape') {
+        setIsMobileNavOpen(false);
+      }
+    }
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [isMobileNavOpen]);
+
+  return (
+    <div className="rc-shell">
+      <Sidebar
+        isMobileOpen={isMobileNavOpen}
+        onCloseMobile={() => setIsMobileNavOpen(false)}
+      />
+
+      <div className="rc-shell__main-column">
+        <div className="rc-shell__mobile-bar rc-on-navy" data-surface="navy">
+          <button
+            type="button"
+            className="rc-shell__menu-btn"
+            onClick={() => setIsMobileNavOpen(true)}
+            aria-label="Ouvrir le menu de navigation"
+          >
+            <Menu size={22} aria-hidden="true" />
+          </button>
+
+          <div className="rc-shell__mobile-brand">
+            <CirclesMark size={24} />
+            <span className="rc-shell__mobile-wordmark">Recrutia</span>
+          </div>
+
+          <button
+            type="button"
+            className="rc-shell__mobile-avatar-btn"
+            onClick={() => navigate('/profil')}
+            aria-label="Accéder au profil"
+          >
+            <Avatar initials={user?.initials} tone="cream" size="sm" />
+          </button>
+        </div>
+
+        <Header
+          isAiOpen={effectiveAiOpen}
+          onToggleAi={() => setIsAiOpen((prev) => !prev)}
+        />
+
+        <main className="rc-shell__workspace">
+          <div className="rc-shell__content">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+
+      <AiPanel
+        isOpen={effectiveAiOpen}
+        onClose={() => setIsAiOpen(false)}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,81 @@
+.rc-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.rc-field__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-lh);
+  font-weight: var(--text-label-weight);
+  color: var(--navy-900);
+}
+
+.rc-field__required {
+  color: var(--status-rejected-text);
+}
+
+.rc-field__control-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.rc-field__input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-lh);
+  color: var(--text);
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: border-color var(--transition-fast);
+}
+
+.rc-field__input::placeholder {
+  color: var(--text-muted);
+}
+
+.rc-field__input:hover:not(:disabled) {
+  border-color: var(--lavender-400);
+}
+
+.rc-field__input:focus {
+  border-color: var(--navy-900);
+}
+
+.rc-field__input--with-end {
+  padding-right: 48px;
+}
+
+.rc-field--error .rc-field__input {
+  border-color: var(--status-rejected-text);
+}
+
+.rc-field__end {
+  position: absolute;
+  right: var(--space-2);
+  display: flex;
+  align-items: center;
+}
+
+.rc-field__error {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
+  font-weight: 500;
+  color: var(--status-rejected-text);
+}
+
+.rc-field__hint {
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
+  color: var(--text-muted);
+}

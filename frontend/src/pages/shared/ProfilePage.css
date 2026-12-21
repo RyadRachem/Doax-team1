@@ -1,0 +1,52 @@
+.rc-profile__card {
+  max-width: 640px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.rc-profile__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.rc-profile__identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.rc-profile__job {
+  color: var(--text-muted);
+  font-size: var(--text-small-size);
+}
+
+.rc-profile__badges {
+  margin-top: var(--space-1);
+}
+
+.rc-profile__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-4) 0;
+}
+
+.rc-profile__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.rc-profile__row dt {
+  color: var(--text-muted);
+}
+
+.rc-profile__actions {
+  display: flex;
+  justify-content: flex-end;
+}

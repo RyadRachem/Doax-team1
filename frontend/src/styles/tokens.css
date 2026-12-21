@@ -1,0 +1,105 @@
+:root {
+  /* Brand & surface palette */
+  --navy-900: #0F0B3A;
+  --navy-800: #1B1752;
+  --orange-500: #FF8A00;
+  --orange-600: #E07600;
+  --lavender-400: #8E9BD8;
+  --lavender-100: #E8EAF8;
+  --cream-200: #F8DCC4;
+
+  --bg: #F6F5FB;
+  --surface: #FFFFFF;
+  --border: #DDDCEC;
+  --text: #0F0B3A;
+  --text-muted: #5C5A7A;
+  --white: #FFFFFF;
+
+  /* Dark-surface text tokens */
+  --text-on-navy: #FFFFFF;
+  --text-on-navy-muted: rgba(255, 255, 255, 0.75);
+  --placeholder-on-navy: rgba(255, 255, 255, 0.6);
+  --border-on-navy: rgba(255, 255, 255, 0.16);
+
+  /* Semantic status badge tokens (contrast >= 4.5:1) */
+  --status-progress-bg: #E8EAF8;
+  --status-progress-text: #1E2761;
+  --status-progress-border: #C5CBEF;
+
+  --status-waiting-bg: #F8DCC4;
+  --status-waiting-text: #4A280A;
+  --status-waiting-border: #E5BC98;
+
+  --status-returned-bg: #FEF3C7;
+  --status-returned-text: #78350F;
+  --status-returned-border: #F59E0B;
+
+  --status-rejected-bg: #FEE2E2;
+  --status-rejected-text: #991B1B;
+  --status-rejected-border: #FCA5A5;
+
+  --status-accepted-bg: #DCFCE7;
+  --status-accepted-text: #166534;
+  --status-accepted-border: #86EFAC;
+
+  --status-closed-bg: #ECEBF4;
+  --status-closed-text: #454361;
+  --status-closed-border: #D0CFE0;
+
+  /* Single corner radius across all UI elements */
+  --radius: 12px;
+  --radius-circle: 50%;
+
+  /* 4px-based spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Typography */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --text-display-size: 40px;
+  --text-display-lh: 48px;
+  --text-display-weight: 700;
+
+  --text-h1-size: 28px;
+  --text-h1-lh: 36px;
+  --text-h1-weight: 700;
+
+  --text-h2-size: 20px;
+  --text-h2-lh: 28px;
+  --text-h2-weight: 600;
+
+  --text-body-size: 16px;
+  --text-body-lh: 24px;
+  --text-body-weight: 400;
+
+  --text-nav-size: 15px;
+  --text-nav-lh: 20px;
+  --text-nav-weight: 500;
+
+  --text-small-size: 14px;
+  --text-small-lh: 20px;
+  --text-small-weight: 500;
+
+  --text-label-size: 13px;
+  --text-label-lh: 16px;
+  --text-label-weight: 600;
+
+  /* Layout & component dimensions */
+  --sidebar-width: 248px;
+  --sidebar-collapsed-width: 72px;
+  --header-height: 64px;
+  --ai-panel-width: 400px;
+  --content-max-width: 1200px;
+  --control-height: 48px;
+  --nav-item-height: 44px;
+
+  /* Simple transitions */
+  --transition-fast: 150ms ease;
+}

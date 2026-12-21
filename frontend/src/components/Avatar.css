@@ -1,0 +1,37 @@
+.rc-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-circle);
+  font-weight: 700;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.rc-avatar--sm {
+  width: 32px;
+  height: 32px;
+  font-size: 12px;
+}
+
+.rc-avatar--md {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+}
+
+.rc-avatar--lg {
+  width: 56px;
+  height: 56px;
+  font-size: 18px;
+}
+
+.rc-avatar--cream {
+  background-color: var(--cream-200);
+  color: var(--navy-900);
+}
+
+.rc-avatar--lavender {
+  background-color: var(--lavender-100);
+  color: var(--navy-900);
+}

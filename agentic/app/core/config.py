@@ -1,0 +1,51 @@
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+AGENTIC_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=AGENTIC_DIR / ".env", extra="ignore")
+
+    # "groq", or "openai_compatible" for any service using the OpenAI API format (a gateway, OpenAI, DeepSeek...)
+    llm_provider: Literal["groq", "openai_compatible"] = "groq"
+    llm_api_key: str = ""   # if empty, GROQ_API_KEY is used
+    llm_base_url: str = ""  # required for openai_compatible, e.g. https://example.com/v1
+    llm_model: str = ""     # if empty, GROQ_MODEL is used
+
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
+    llm_temperature: float = 0.2
+    llm_max_retries: int = 3
+    llm_timeout_seconds: float = 30
+
+    sqlite_path: str = "data/agentic.db"
+
+    backend_mode: Literal["mock", "http"] = "mock"
+    backend_base_url: str = "http://localhost:8000"
+
+    max_questions: int = 6
+    default_language: str = "fr"
+
+    @property
+    def api_key(self) -> str:
+        return self.llm_api_key or self.groq_api_key
+
+    @property
+    def model_name(self) -> str:
+        return self.llm_model or self.groq_model
+
+    @field_validator("sqlite_path")
+    @classmethod
+    def _inside_agentic_dir(cls, value: str) -> str:
+        """A relative path means relative to agentic/, wherever the app is started from."""
+        return value if value == ":memory:" or Path(value).is_absolute() else str(AGENTIC_DIR / value)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

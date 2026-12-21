@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+pydantic-settings>=2.3
+langchain-core>=0.3
+langchain-groq>=0.2
+langchain-openai>=0.2
+httpx>=0.27
+pytest>=8.0

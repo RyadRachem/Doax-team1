@@ -17,6 +17,7 @@ from app.orchestration.engine import Engine, RunStore
 from app.orchestration.kit_store import KitStore
 from app.orchestration.kits import KitWriter
 from app.orchestration.shortlist import ShortlistScheduling
+from app.roles.backend import RoleBackend
 from app.runtime.action_service import ActionService
 from app.runtime.agent import ChatAgent
 from app.runtime.pending import PendingActionStore
@@ -27,7 +28,8 @@ from app.tools.rag_client import MockRagClient, RagClient
 def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None,
                backend: BackendClient | None = None, chat_model_factory=None,
                kit_writer_factory: Callable[[], KitWriter] | None = None,
-               today: Callable[[], date] = date.today, rag: RagClient | None = None) -> FastAPI:
+               today: Callable[[], date] = date.today, rag: RagClient | None = None,
+               auth_backend: RoleBackend | None = None) -> FastAPI:
     """`llm`, `chat_model_factory`, `kit_writer_factory`, `backend`, `rag` and `today` can be replaced: that is how
     tests run without a network and on fixed dates."""
     settings = settings or get_settings()
@@ -41,6 +43,7 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
     app = FastAPI(title="Doxa agentic service", version="0.4.0")
     conversations = ConversationStore(settings.sqlite_path)
     app.state.backend = backend
+    app.state.auth_backend = auth_backend or RoleBackend(base_url=settings.backend_base_url)
     app.state.assistant = RequestAssistant(
         store=conversations, backend=backend, llm=llm or GroqAssistantLLM(),
         max_questions=settings.max_questions, default_language=settings.default_language)

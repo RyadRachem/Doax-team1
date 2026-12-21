@@ -50,6 +50,7 @@ class BackendClient(Protocol):
     def get_closed_days(self, user: UserContext) -> set[date]: ...
     def get_past_evaluations(self, user: UserContext) -> dict[str, dict[str, int]]: ...
     def create_interviews(self, user: UserContext, interviews: list[Interview], idempotency_key: str) -> dict: ...
+    def send_candidate_messages(self, user: UserContext, messages: list[dict], idempotency_key: str) -> dict: ...
 
 
 class MockBackendClient:
@@ -245,6 +246,28 @@ class MockBackendClient:
                               "ORDER BY id").fetchall()
         return [dict(r) for r in rows]
 
+    def send_candidate_messages(self, user: UserContext, messages: list[dict], idempotency_key: str) -> dict:
+        with connect(self.db_path) as db:
+            done = db.execute("SELECT result FROM mock_idempotency WHERE key = ?", (idempotency_key,)).fetchone()
+            if done:
+                return json.loads(done["result"])
+            sent = []
+            seen_recipients = set()
+            for item in messages:
+                cid = item["candidate_id"]
+                if cid in seen_recipients:
+                    continue
+                seen_recipients.add(cid)
+                db.execute(
+                    "INSERT INTO mock_notifications (idempotency_key, recipient, kind, payload) VALUES (?, ?, ?, ?)",
+                    (idempotency_key, cid, item.get("kind", "candidate_message"), json.dumps(item, ensure_ascii=False)),
+                )
+                sent.append(cid)
+            result = {"sent_count": len(sent), "recipients": sent, "via": "ai", "confirmed_by": user.user_id}
+            db.execute("INSERT INTO mock_idempotency (key, result) VALUES (?, ?)",
+                       (idempotency_key, json.dumps(result)))
+            return result
+
 
 class HttpBackendClient:
     """Real backend over HTTP, with the user's own token so the backend enforces permissions."""
@@ -328,3 +351,7 @@ class HttpBackendClient:
     def create_interviews(self, user: UserContext, interviews: list[Interview], idempotency_key: str) -> dict:
         return self._request(user, "POST", "/api/interviews/batch", headers={"Idempotency-Key": idempotency_key},
                              json={"interviews": [i.model_dump(mode="json") for i in interviews]})
+
+    def send_candidate_messages(self, user: UserContext, messages: list[dict], idempotency_key: str) -> dict:
+        return self._request(user, "POST", "/api/notifications/send", headers={"Idempotency-Key": idempotency_key},
+                             json={"messages": messages})

@@ -23,6 +23,11 @@ class PermissionDeniedError(AgentError):
     code = "permission_denied"
 
 
+class AuthenticationError(AgentError):
+    status_code = 401
+    code = "unauthenticated"
+
+
 class InvalidStateError(AgentError):
     status_code = 409
     code = "invalid_state"

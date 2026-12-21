@@ -1,4 +1,7 @@
+import json
+
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
 
 from app.core.permissions import UserContext, get_user_context, require_role
 from app.memory.conversations import KIND_ASSISTANT
@@ -46,6 +49,24 @@ def get_conversation(conversation_id: str, user: UserContext = Depends(chat_user
 def send(conversation_id: str, body: ChatIn, user: UserContext = Depends(chat_user),
          agent: ChatAgent = Depends(get_agent)):
     return agent.handle(user, conversation_id, body.message)
+
+
+def _sse_line(event: str, data: dict) -> str:
+    payload = {"event_schema_version": "1.0", **data}
+    return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+@router.post("/assistant/conversations/{conversation_id}/messages/stream")
+def send_stream(conversation_id: str, body: ChatIn, user: UserContext = Depends(chat_user),
+                agent: ChatAgent = Depends(get_agent)):
+    def generate():
+        yield _sse_line("status", {"stage": "processing", "conversation_id": conversation_id})
+        turn = agent.handle(user, conversation_id, body.message)
+        for card in turn.cards:
+            yield _sse_line("card", {"card": card.model_dump(mode="json")})
+        yield _sse_line("done", {"turn": turn.model_dump(mode="json")})
+
+    return StreamingResponse(generate(), media_type="text/event-stream")
 
 
 # ---- the card buttons: the ONLY way an action is executed ----

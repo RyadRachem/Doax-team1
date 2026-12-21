@@ -2,6 +2,7 @@ from collections.abc import Callable
 from datetime import date
 
 from app.actions.base import ActionSpec
+from app.actions.candidate_message import DraftCandidateMessage
 from app.actions.reschedule import RescheduleAfterWithdrawal
 from app.actions.schedule_shortlist import ScheduleShortlist
 from app.orchestration.engine import Engine
@@ -9,7 +10,7 @@ from app.orchestration.engine import Engine
 
 def build_actions(engine: Engine | None = None, today: Callable[[], date] = date.today) -> dict[str, ActionSpec]:
     """Every action the assistant can prepare. Orchestrated ones need the engine."""
-    specs: list[ActionSpec] = [RescheduleAfterWithdrawal()]
+    specs: list[ActionSpec] = [RescheduleAfterWithdrawal(), DraftCandidateMessage()]
     if engine is not None:
         specs.append(ScheduleShortlist(engine, today))
     return {spec.action_type: spec for spec in specs}

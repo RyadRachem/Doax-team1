@@ -1,6 +1,8 @@
+import json
 import uuid
 
 from fastapi import APIRouter, Depends, Request
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.assistant import chat_user
@@ -76,6 +78,19 @@ def start_orchestration(body: OrchestrationIn, user: UserContext = Depends(orche
     run_id = outcome.card.details_url.rsplit("/", 1)[1] if outcome.card and outcome.card.details_url else None
     return OrchestrationOut(status=outcome.status, message=outcome.message, options=outcome.options,
                             card=outcome.card, run_id=run_id)
+
+
+@router.post("/orchestrations/stream")
+def start_orchestration_stream(body: OrchestrationIn, user: UserContext = Depends(orchestrator_user),
+                               actions: ActionService = Depends(get_actions)):
+    def generate():
+        yield f"event: status\ndata: {json.dumps({'event_schema_version': '1.0', 'stage': 'planning'})}\n\n"
+        out = start_orchestration(body, user, actions)
+        if out.card is not None:
+            yield f"event: card\ndata: {json.dumps({'event_schema_version': '1.0', 'card': out.card.model_dump(mode='json')}, ensure_ascii=False)}\n\n"
+        yield f"event: done\ndata: {json.dumps({'event_schema_version': '1.0', 'result': out.model_dump(mode='json')}, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(generate(), media_type="text/event-stream")
 
 
 @router.get("/orchestrations/{run_id}", response_model=PlanRunOut)

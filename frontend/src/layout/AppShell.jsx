@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { useAuth } from '../auth/useAuth.js';
 import { getRoleMeta } from '../config/navConfig.js';
@@ -11,6 +11,9 @@ import { AiPanel } from './AiPanel.jsx';
 import './AppShell.css';
 
 const SIDEBAR_COLLAPSE_KEY = 'recrutia_sidebar_collapsed';
+const EASE_OUT_EXPO = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const ENTRANCE_DURATION_MS = 700;
+const ENTRANCE_STAGGER_MS = 100;
 
 function readCollapsedState() {
   try {
@@ -22,12 +25,115 @@ function readCollapsedState() {
 
 export function AppShell() {
   const { user } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
   const roleMeta = getRoleMeta(user?.role);
 
+  const shellRef = useRef(null);
+  const hasPlayedLoginEntranceRef = useRef(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => readCollapsedState());
   const [isAiOpen, setIsAiOpen] = useState(false);
+
+  useLayoutEffect(() => {
+    const shouldAnimate =
+      Boolean(location.state?.fromLoginTransition) && !hasPlayedLoginEntranceRef.current;
+
+    if (!shouldAnimate || !shellRef.current) {
+      return undefined;
+    }
+
+    hasPlayedLoginEntranceRef.current = true;
+
+    // Clear route state silently so refreshing doesn't replay the login transition
+    try {
+      const currentState = window.history.state;
+      if (currentState?.usr?.fromLoginTransition) {
+        const nextUsr = { ...currentState.usr };
+        delete nextUsr.fromLoginTransition;
+        window.history.replaceState({ ...currentState, usr: nextUsr }, '');
+      }
+    } catch {
+      // Ignore history errors
+    }
+
+    const shell = shellRef.current;
+    const anims = [];
+
+    const run = (el, keyframes, delay = 0, duration = ENTRANCE_DURATION_MS) => {
+      if (!el || typeof el.animate !== 'function') return;
+      anims.push(
+        el.animate(keyframes, {
+          duration,
+          delay,
+          easing: EASE_OUT_EXPO,
+          fill: 'both',
+        }),
+      );
+    };
+
+    // Subtle overall shell fade-in so there is never an abrupt flash
+    run(
+      shell,
+      [{ opacity: 0 }, { opacity: 1 }],
+      0,
+      ENTRANCE_DURATION_MS,
+    );
+
+    // 1. Sidebar
+    const sidebar = shell.querySelector('.rc-sidebar');
+    run(
+      sidebar,
+      [
+        { opacity: 0, transform: 'translate3d(-18px, 0, 0)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+      ],
+      0,
+    );
+
+    // 2. Header / Navbar (and mobile bar on narrow viewports)
+    const header = shell.querySelector('.rc-header');
+    run(
+      header,
+      [
+        { opacity: 0, transform: 'translate3d(0, -14px, 0) scale(0.985)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+      ],
+      ENTRANCE_STAGGER_MS,
+    );
+
+    const mobileBar = shell.querySelector('.rc-shell__mobile-bar');
+    run(
+      mobileBar,
+      [
+        { opacity: 0, transform: 'translate3d(0, -12px, 0)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+      ],
+      ENTRANCE_STAGGER_MS,
+    );
+
+    // 3. Dashboard welcome section, 4. Statistics cards, 5. Main dashboard content
+    const pageContainer = shell.querySelector('.rc-shell__content > .rc-page');
+    const contentSections = pageContainer
+      ? Array.from(pageContainer.children)
+      : Array.from(shell.querySelectorAll('.rc-shell__content > *'));
+
+    contentSections.slice(0, 5).forEach((section, index) => {
+      const delay = ENTRANCE_STAGGER_MS * (2 + index);
+      run(
+        section,
+        [
+          { opacity: 0, transform: 'translate3d(0, 22px, 0) scale(0.97)' },
+          { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
+        ],
+        delay,
+      );
+    });
+
+    return () => {
+      anims.forEach((anim) => anim.cancel());
+    };
+  }, [location.state]);
 
   function handleToggleSidebarCollapse() {
     setIsSidebarCollapsed((prev) => {
@@ -57,7 +163,7 @@ export function AppShell() {
   }, [isMobileNavOpen]);
 
   return (
-    <div className="rc-shell">
+    <div ref={shellRef} className="rc-shell">
       <Sidebar
         isMobileOpen={isMobileNavOpen}
         isCollapsed={isSidebarCollapsed}

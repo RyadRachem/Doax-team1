@@ -243,6 +243,10 @@ class ShortlistScheduling(Workflow):
         interviews = [i.model_copy(update={"interview_id": f"INT-{suffix}-{n}"})
                       for n, i in enumerate(planned, start=1)]
         result = ctx.backend.create_interviews(ctx.user, interviews, idempotency_key=ctx.run_id)
+        if "created" in result:  # real backend: its own interview ids; it invites the candidates itself
+            ctx.state["created"] = dict(result["created"])
+            return StepResult("done", f"{len(result['created'])} entretien(s) créé(s) dans le backend, "
+                                      f"invitations envoyées par le backend.")
         ctx.state["created"] = {i.application_id: i.interview_id for i in interviews}
         return StepResult("done", f"{len(interviews)} entretien(s) créé(s) au statut « proposé », "
                                   f"{result.get('notifications_sent', 0)} évaluateur(s) prévenu(s).")

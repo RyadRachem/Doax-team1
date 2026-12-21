@@ -26,7 +26,14 @@ DECISIONS = {
 DECISION_PERSONAL = re.compile(r"\b(âg[ée]e?s?|ag[ée]e?s?|vieux|vieille|trop jeune|sexe|genre|femme|homme)\b",
                                re.IGNORECASE)
 STATUS_LABELS = {"new": "nouvelle", "in_review": "en cours d'examen", "shortlisted": "présélectionnée",
-                 "rejected": "rejetée"}
+                 "rejected": "rejetée", "evaluated": "évaluée", "withdrawn": "retirée", "hired": "recrutée"}
+FINAL = {"evaluated", "withdrawn", "hired"}
+# Index True = real backend: the assistant cannot write to candidates outside interview changes yet.
+_NOTICE = {False: "Le candidat n'est pas encore prévenu : son message pourra être préparé ensuite (aperçu à "
+                  "confirmer).",
+           True: "Le candidat n'est pas prévenu par l'assistant : informez-le depuis l'application."}
+_AFTER = {False: "Pour prévenir le candidat, demandez-moi de préparer son message.",
+          True: "Le candidat n'a pas été prévenu par l'assistant."}
 
 
 class DecideApplication(ActionSpec):
@@ -56,11 +63,32 @@ class DecideApplication(ActionSpec):
         return params, None
 
     @staticmethod
-    def _applications(user: UserContext, backend: BackendClient) -> list[Application]:
+    def _open_recruitments(user: UserContext, backend: BackendClient) -> dict[str, dict]:
         mine = backend.get_assignments(user)
-        open_recs = [r["recruitment_id"] for r in backend.get_recruitments(user)
-                     if r["recruitment_id"] in mine and r.get("status") == "open"]
-        return [a for rid in open_recs for a in backend.get_applications(user, rid)]
+        return {r["recruitment_id"]: r for r in backend.get_recruitments(user)
+                if r["recruitment_id"] in mine and r.get("status") == "open"}
+
+    @classmethod
+    def _applications(cls, user: UserContext, backend: BackendClient) -> list[Application]:
+        return [a for rid in cls._open_recruitments(user, backend) for a in backend.get_applications(user, rid)]
+
+    @staticmethod
+    def _backend_rule(app: Application, decision: str, recruitment: dict, backend: BackendClient) -> str | None:
+        """The real backend's own rules (stage 6, status moves), checked before the card is shown."""
+        stage = getattr(backend, "decision_stage", None)
+        if stage is not None and recruitment.get("stage") is not None and recruitment["stage"] != stage:
+            return (f"La présélection n'est ouverte qu'à l'étape {stage} du recrutement "
+                    f"(étape actuelle : {recruitment['stage']}).")
+        allowed = (getattr(backend, "decidable_from", None) or {}).get(decision)
+        if allowed is not None and app.status not in allowed:
+            if app.status == "new":
+                return (f"La candidature de {app.candidate_label} n'a pas encore été examinée : classez-la d'abord "
+                        f"dans l'application, puis décidez.")
+            if app.status == "shortlisted":
+                return (f"{app.candidate_label} est présélectionné(e) : rouvrez la décision dans l'application "
+                        f"avant de rejeter.")
+            return f"Décision impossible depuis le statut « {STATUS_LABELS.get(app.status, app.status)} »."
+        return None
 
     @staticmethod
     def _match(text: str, apps: list[Application]) -> list[Application]:
@@ -82,6 +110,13 @@ class DecideApplication(ActionSpec):
         if app.status == "rejected":
             return PrepareResult("blocked", f"La candidature de {app.candidate_label} a déjà été rejetée : la "
                                             f"décision ne se change pas depuis l'assistant.")
+        if app.status in FINAL:
+            return PrepareResult("blocked", f"La candidature de {app.candidate_label} est "
+                                            f"{STATUS_LABELS[app.status]} : la présélection est terminée.")
+        rule = self._backend_rule(app, decision, self._open_recruitments(user, backend)[app.recruitment_id],
+                                  backend)
+        if rule:
+            return PrepareResult("blocked", rule)
         warnings = []
         if decision == "rejected":
             planned = [i for i in visible_interviews(user, backend)
@@ -93,12 +128,11 @@ class DecideApplication(ActionSpec):
         card = PendingActionCard(
             action_id="", action_type=self.action_type, title=f"{verb} · {app.candidate_label}",
             summary=f"Motif : {params['reason']}",
-            rows=[CardRow(label=f"{app.candidate_label} ({app.application_id})", before=STATUS_LABELS[app.status],
+            rows=[CardRow(label=f"{app.candidate_label} ({app.application_id})", before=STATUS_LABELS.get(app.status, app.status),
                           after=STATUS_LABELS[decision], kind=decision)],
             effects=[f"La candidature passe à « {STATUS_LABELS[decision]} ».",
                      "Le motif est tracé avec votre nom.",
-                     "Le candidat n'est pas encore prévenu : son message pourra être préparé ensuite (aperçu à "
-                     "confirmer)."],
+                     _NOTICE[getattr(backend, "decision_stage", None) is not None]],
             warnings=warnings, status=ActionStatus.draft, confirm_url="", cancel_url="")
         preview = {"application_id": app.application_id, "version": app.version, "before": app.status,
                    "decision": decision}
@@ -117,5 +151,5 @@ class DecideApplication(ActionSpec):
             action_id=action.id, action_type=self.action_type, status=ActionStatus.executed,
             title="Décision enregistrée",
             message=f"{current.candidate_label} : candidature {STATUS_LABELS[preview['decision']]}.",
-            details=["Pour prévenir le candidat, demandez-moi de préparer son message."])
+            details=[_AFTER[getattr(backend, "decision_stage", None) is not None]])
         return result, card

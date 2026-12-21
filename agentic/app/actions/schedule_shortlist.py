@@ -21,6 +21,7 @@ from app.orchestration.shortlist import ShortlistScheduling, fmt_day, fmt_dt
 from app.scheduling.availability import week_start_of
 from app.schemas.actions import ActionResultCard, ActionStatus, CardRow, PendingAction, PendingActionCard
 from app.tools.backend_client import BackendClient
+from app.tools.backend_http import LOCATION_TBD, HttpBackendClient
 
 _NO = {"false", "non", "no", "0"}
 
@@ -179,11 +180,19 @@ class ScheduleShortlist(ActionSpec):
             warnings.append(f"Déjà planifié(s), non modifié(s) : {', '.join(state['already_scheduled'])}.")
 
         effects = []
-        if state["placed"]:
-            effects += [f"{len(state['placed'])} entretien(s) créé(s) au statut « proposé ».",
-                        "Les évaluateurs reçoivent leur affectation."]
-        effects.append("Les candidats ne sont pas encore prévenus : leurs invitations seront préparées et "
-                       "confirmées séparément.")
+        if isinstance(self.engine.backend, HttpBackendClient):
+            # Real backend: creating an interview invites the candidate at once, with its own template.
+            if state["placed"]:
+                effects += [f"{len(state['placed'])} entretien(s) créé(s) dans le backend.",
+                            "Le backend envoie aussitôt l'invitation à chaque candidat (son modèle d'e-mail)."]
+                warnings.append(f"Lieu « {LOCATION_TBD} » dans les invitations : précisez-le ensuite dans "
+                                f"l'espace de l'évaluateur interne.")
+        else:
+            if state["placed"]:
+                effects += [f"{len(state['placed'])} entretien(s) créé(s) au statut « proposé ».",
+                            "Les évaluateurs reçoivent leur affectation."]
+            effects.append("Les candidats ne sont pas encore prévenus : leurs invitations seront préparées et "
+                           "confirmées séparément.")
         if params.get("with_kits", True):
             effects.append("Un kit d'entretien (questions par critère) est préparé pour chaque candidat.")
         return PendingActionCard(

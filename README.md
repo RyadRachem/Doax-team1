@@ -36,3 +36,7 @@ Demo data (dev only, once the containers are up; run from `backend/`):
 .venv/Scripts/python scripts/seed_evaluation_demo.py  # stage 7: evaluator, 4 assessors, 5 shortlisted candidates
 ```
 The extra assessors are `assessor2@`, `assessor3@`, `assessor4@doxa.local` (password `SEED_DEMO_PASSWORD`).
+
+See [Agentic workflow diagrams and model map](docs/agentic-workflows.md) for the agent roles, workflow paths,
+and configured models. The full technical documentation package (architecture, agent workflows, database,
+engineering decisions, testing and roadmap) is in [docs/technical](docs/technical/README.md).

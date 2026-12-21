@@ -1,6 +1,5 @@
-"""The only place that talks to the backend. Swap MockBackendClient for HttpBackendClient when the API exists.
-
-Endpoint paths in HttpBackendClient are our proposal (see docs/agentic-contracts.md), to agree with the backend team.
+"""The only place that talks to the backend: MockBackendClient (local SQLite demo) or HttpBackendClient
+(the real backend, app/tools/backend_http.py), chosen by BACKEND_MODE.
 """
 
 import json
@@ -9,7 +8,6 @@ from collections import defaultdict
 from datetime import date
 from typing import Protocol
 
-import httpx
 
 from app.core.exceptions import BackendUnavailableError, NotFoundError, PermissionDeniedError, StaleDataError
 from app.core.permissions import Role, UserContext
@@ -385,119 +383,5 @@ class MockBackendClient:
             return self._finish(db, idempotency_key, {"reminded": sorted(per_assessor)}, notes)
 
 
-class HttpBackendClient:
-    """Real backend over HTTP, with the user's own token so the backend enforces permissions."""
-
-    def __init__(self, base_url: str, timeout: float = 10):
-        self.base_url = base_url.rstrip("/")
-        self.timeout = timeout
-
-    def _request(self, user: UserContext, method: str, path: str, headers: dict | None = None,
-                 **kwargs) -> dict | list:
-        all_headers = {"Authorization": f"Bearer {user.token}"} if user.token else {}
-        if path.startswith("/api/"):
-            raise BackendUnavailableError("Legacy API unavailable on backend 25549ae.")
-        if not user.token:
-            raise PermissionDeniedError("Bearer token required.")
-        all_headers.update(headers or {})
-        try:
-            with httpx.Client(trust_env=False, follow_redirects=False) as client:
-                response = client.request(method, f"{self.base_url}{path}", headers=all_headers,
-                                          timeout=self.timeout, **kwargs)
-        except httpx.HTTPError as exc:
-            raise BackendUnavailableError(f"Backend injoignable : {exc.__class__.__name__}") from exc
-        if response.status_code == 403:
-            raise PermissionDeniedError("Accès refusé par le backend.")
-        if response.status_code == 404:
-            raise NotFoundError("Ressource introuvable.")
-        if response.status_code == 409:
-            raise StaleDataError("Les données ont changé entre-temps.")
-        if response.status_code >= 400:
-            raise BackendUnavailableError(f"Erreur backend ({response.status_code}).")
-        return response.json()
-
-    def get_existing_requests(self, user: UserContext) -> list[dict]:
-        return self._request(user, "GET", "/api/hiring-requests")
-
-    def get_recruitments(self, user: UserContext) -> list[dict]:
-        return self._request(user, "GET", "/api/recruitments")
-
-    def submit_hiring_request(self, user: UserContext, request: SubmittedRequest) -> str:
-        data = self._request(user, "POST", "/api/hiring-requests", json=request.model_dump(mode="json"))
-        return data["request_id"]
-
-    def get_hiring_request(self, user: UserContext, request_id: str) -> SubmittedRequest:
-        return SubmittedRequest.model_validate(self._request(user, "GET", f"/api/hiring-requests/{request_id}"))
-
-    def list_hiring_requests(self, user: UserContext) -> list[SubmittedRequest]:
-        return [SubmittedRequest.model_validate(r) for r in self._request(user, "GET", "/api/hiring-requests")]
-
-    def get_assignments(self, user: UserContext) -> set[str]:
-        return set(self._request(user, "GET", "/api/me/assignments"))
-
-    def get_assessors(self, user: UserContext) -> list[Assessor]:
-        return [Assessor.model_validate(a) for a in self._request(user, "GET", "/api/assessors")]
-
-    def get_interviews(self, user: UserContext) -> list[Interview]:
-        return [Interview.model_validate(i) for i in self._request(user, "GET", "/api/interviews")]
-
-    def get_unavailability(self, user: UserContext) -> list[Unavailability]:
-        return [Unavailability.model_validate(u) for u in self._request(user, "GET", "/api/availability/blocked")]
-
-    def get_candidate_preferences(self, user: UserContext) -> dict[str, CandidatePreference]:
-        prefs = [CandidatePreference.model_validate(p) for p in
-                 self._request(user, "GET", "/api/candidate-preferences")]
-        return {p.application_id: p for p in prefs}
-
-    def apply_interview_changes(self, user: UserContext, changes: list[RescheduleChange], reason: str,
-                                idempotency_key: str) -> dict:
-        return self._request(user, "POST", "/api/interviews/reschedule",
-                             headers={"Idempotency-Key": idempotency_key},
-                             json={"reason": reason, "changes": [c.model_dump(mode="json") for c in changes]})
-
-    def get_shortlist(self, user: UserContext, recruitment_id: str) -> list[ShortlistedCandidate]:
-        return [ShortlistedCandidate.model_validate(c) for c in
-                self._request(user, "GET", f"/api/recruitments/{recruitment_id}/shortlist")]
-
-    def get_interview_template(self, user: UserContext, recruitment_id: str) -> InterviewTemplate:
-        return InterviewTemplate.model_validate(
-            self._request(user, "GET", f"/api/recruitments/{recruitment_id}/interview-template"))
-
-    def get_closed_days(self, user: UserContext) -> set[date]:
-        return {date.fromisoformat(d) for d in self._request(user, "GET", "/api/calendar/closed-days")}
-
-    def get_past_evaluations(self, user: UserContext) -> dict[str, dict[str, int]]:
-        return self._request(user, "GET", "/api/assessors/past-evaluations")
-
-    def create_interviews(self, user: UserContext, interviews: list[Interview], idempotency_key: str) -> dict:
-        return self._request(user, "POST", "/api/interviews/batch", headers={"Idempotency-Key": idempotency_key},
-                             json={"interviews": [i.model_dump(mode="json") for i in interviews]})
-
-    def send_candidate_messages(self, user: UserContext, messages: list[dict], idempotency_key: str) -> dict:
-        return self._request(user, "POST", "/api/notifications/send", headers={"Idempotency-Key": idempotency_key},
-                             json={"messages": messages})
-
-    def declare_unavailability(self, user: UserContext, block: Unavailability, interview_ids: list[str],
-                               idempotency_key: str) -> dict:
-        return self._request(user, "POST", "/api/assessors/me/unavailability",
-                             headers={"Idempotency-Key": idempotency_key},
-                             json={**block.model_dump(mode="json"), "affected_interview_ids": interview_ids})
-
-    def get_applications(self, user: UserContext, recruitment_id: str) -> list[Application]:
-        return [Application.model_validate(a) for a in
-                self._request(user, "GET", f"/api/recruitments/{recruitment_id}/applications")]
-
-    def decide_application(self, user: UserContext, application_id: str, decision: str, reason: str,
-                           expected_version: int, idempotency_key: str) -> dict:
-        return self._request(user, "POST", f"/api/applications/{application_id}/decision",
-                             headers={"Idempotency-Key": idempotency_key},
-                             json={"decision": decision, "reason": reason, "expected_version": expected_version})
-
-    def get_missing_evaluations(self, user: UserContext) -> list[MissingEvaluation]:
-        return [MissingEvaluation.model_validate(m) for m in self._request(user, "GET", "/api/evaluations/missing")]
-
-    def send_evaluation_reminders(self, user: UserContext, items: list[MissingEvaluation],
-                                  idempotency_key: str) -> dict:
-        return self._request(user, "POST", "/api/evaluations/reminders", headers={"Idempotency-Key": idempotency_key},
-                             json={"items": [{"interview_id": i.interview_id, "assessor_id": i.assessor_id}
-                                             for i in items]})
+# The real backend lives in its own module; re-exported so existing imports keep working.
+from app.tools.backend_http import HttpBackendClient  # noqa: E402,F401

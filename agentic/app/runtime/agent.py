@@ -50,6 +50,18 @@ NUDGE = ("[Contrôle automatique] Aucune proposition n'a été préparée dans c
 
 # ---- tool arguments (what the model may send) ----
 
+
+# With the real backend, only the tools it can serve for that role. The backend enforces the same
+# boundaries (stage 7 is internal-evaluator only); this keeps the model from offering dead ends.
+HTTP_TOOLS = {
+    Role.internal_evaluator: {"find_interviews", "list_assessors", "list_my_recruitments",
+                              "prepare_reschedule_after_withdrawal", "prepare_candidate_reschedule_request",
+                              "prepare_replace_assessor", "prepare_remind_missing_evaluations",
+                              "prepare_schedule_shortlist"},
+    Role.assessor: {"prepare_declare_unavailability", "get_my_interview_kits"},
+    Role.recruiter: {"list_my_recruitments", "prepare_decide_application"},
+}
+
 class FindInterviewsArgs(BaseModel):
     assessor: str | None = Field(None, description="Prénom de l'évaluateur, ex. Mehdi")
     date: str | None = Field(None, description="Jour au format AAAA-MM-JJ")
@@ -226,9 +238,8 @@ class ChatAgent:
             tools.append(Tool(f"prepare_{spec.action_type}", PREPARE_HELP[spec.action_type],
                               PREPARE_ARGS[spec.action_type], self._make_prepare(spec.action_type)))
         if isinstance(self.backend, HttpBackendClient):
-            supported = {"find_interviews", "prepare_reschedule_after_withdrawal",
-                         "prepare_candidate_reschedule_request"}
-            return [t for t in tools if t.name in supported] if user.role == Role.internal_evaluator else []
+            supported = HTTP_TOOLS.get(user.role, set())
+            return [t for t in tools if t.name in supported]
         return tools
 
     def _find_interviews(self, user: UserContext, conversation_id: str, args: FindInterviewsArgs):

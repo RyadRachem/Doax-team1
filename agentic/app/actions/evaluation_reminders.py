@@ -39,6 +39,10 @@ class RemindMissingEvaluations(ActionSpec):
                     if r["recruitment_id"] in allowed and (normalize(r["recruitment_id"]) == wanted
                                                            or wanted in normalize(r["job_title"]))}
             items = [m for m in items if m.recruitment_id in recs]
+        if getattr(backend, "reminds_whole_interview", False):
+            # The real backend reminds every assessor still missing on an interview: show them all.
+            chosen = {m.interview_id for m in items}
+            items = [m for m in backend.get_missing_evaluations(user) if m.interview_id in chosen]
         return None, sorted(items, key=lambda m: (m.assessor_id, m.ended_at))
 
     @staticmethod
@@ -62,7 +66,9 @@ class RemindMissingEvaluations(ActionSpec):
         summary = f"{len(items)} fiche(s) manquante(s) chez {len(per_assessor)} évaluateur(s)."
         card = PendingActionCard(
             action_id="", action_type=self.action_type, title="Relancer les fiches d'évaluation", summary=summary,
-            rows=rows, effects=[f"{len(per_assessor)} évaluateur(s) reçoivent un seul rappel chacun, avec la liste "
+            rows=rows, effects=[f"{len(per_assessor)} évaluateur(s) relancé(s) : un rappel par entretien et par "
+                                f"évaluateur concerné." if getattr(backend, "reminds_whole_interview", False) else
+                                f"{len(per_assessor)} évaluateur(s) reçoivent un seul rappel chacun, avec la liste "
                                 f"de leurs fiches."],
             status=ActionStatus.draft, confirm_url="", cancel_url="")
         return PrepareResult("ready", summary, preview={"items": self._signature(items)}, card=card)

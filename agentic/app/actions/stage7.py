@@ -1,15 +1,26 @@
-"""Backend 25549ae. Preview only until notification and reminder guarantees exist."""
+"""Scheduling flows run by the real backend (internal evaluator only).
+
+Preview: a dry run of /evaluation/replanning/apply plus one e-mail per candidate, in the language the
+backend chose for them, with the backend's link placeholders ({{confirm_url:<id>}}).
+Confirm: the same changes and the exact approved e-mails, with an approval (who, when, SHA-256 of the
+text) and the pending action id as idempotency key. The backend substitutes signed links at send time
+and sends nothing else to those candidates, so each one receives exactly one e-mail.
+"""
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 from urllib.parse import quote
 
 from app.actions.base import PrepareResult
 from app.scheduling.preferences import preference
-from app.core.exceptions import BackendUnavailableError, PermissionDeniedError, StaleDataError
+from app.core.exceptions import AgentError, BackendUnavailableError, PermissionDeniedError, StaleDataError
 from app.core.permissions import Role
-from app.schemas.actions import ActionStatus, CardRow, PendingActionCard
+from app.manager.draft import normalize
+from app.schemas.actions import ActionResultCard, ActionStatus, CardRow, PendingActionCard
+from app.tools.backend_http import approval
 
 ZONE = ZoneInfo("Africa/Algiers")
+SUBJECTS = {"fr": "Votre entretien", "en": "Interview update"}
+CHANGE_KINDS = {"replace", "reschedule"}
 
 
 def local(value):
@@ -204,9 +215,16 @@ class Stage7:
                 changes.append(change)
             candidate = iv["candidate"]
             label = candidate["full_name"] or candidate["id"]
-            blocks = grouped.setdefault(candidate["id"], {"name":label,"fr":[],"en":[]})
-            for lang in ("fr","en"):
-                blocks[lang].append(email(iv,start,kind,lang,"[confirmation]","[demande]",section=True))
+            language = iv.get("email_language") or "fr"
+            blocks = grouped.setdefault(candidate["id"], {"name":label,"language":language,"sections":[],
+                                                          "interviews":[],"kinds":set()})
+            if blocks["language"] != language:
+                return PrepareResult("blocked",f"{label} : langues d'e-mail différentes selon l'entretien. "
+                                               "Traitez ces entretiens séparément.")
+            blocks["sections"].append(email(iv,start,kind,language,"{{confirm_url:%s}}" % iv["id"],
+                                            "{{reschedule_url:%s}}" % iv["id"],section=True))
+            blocks["interviews"].append(iv["id"])
+            blocks["kinds"].add(kind)
             if not (iv.get("preparation") or "").strip() or not (iv.get("location") or "").strip():
                 warnings.append(f"{iv['id']} · Vérifier le lieu et les consignes de préparation.")
             names.update({a["assessor_id"]:a["assessor_name"] for a in iv["assessors"]})
@@ -224,21 +242,111 @@ class Stage7:
                 after=start.isoformat() if start else None,kind=kind,note=note))
             snapshots.append([iv["id"],iv["version"],iv["application_id"],iv["starts_at"]])
         self.validate(changes)
-        drafts = []
-        for item in grouped.values():
-            for lang,subject in (("fr","Votre entretien"),("en","Interview update")):
-                drafts.append(f"{lang.upper()} · {subject}\n" + envelope(item["name"],lang,item[lang]))
-        summary = (f"{len(rows)} entretien(s) · {len(grouped)} destinataire(s) · Africa/Algiers · "
-                   f"aperçu uniquement · {reason}")
-        warning = "Envoi bloqué : langue, liens, rappels et idempotence non garantis par le backend."
+        messages = []
+        for candidate_id, item in sorted(grouped.items()):
+            lang = item["language"]
+            kind = ("replanning" if item["kinds"] & CHANGE_KINDS else
+                    "availability_request" if "ask" in item["kinds"] else "clarification")
+            messages.append(dict(candidate_id=candidate_id, interview_ids=item["interviews"], kind=kind,
+                                 language=lang, subject=SUBJECTS[lang],
+                                 body=envelope(item["name"],lang,item["sections"])))
+        drafts = [f"{m['language'].upper()} · {m['subject']}\n{m['body']}" for m in messages]
+        summary = f"{len(rows)} entretien(s) · {len(messages)} destinataire(s) · Africa/Algiers · {reason}"
+        effects = [f"{len(changes)} entretien(s) modifié(s) dans le backend." if changes
+                   else "Aucun entretien déplacé.",
+                   f"{len(messages)} e-mail(s), un par candidat, exactement comme ci-dessous. "
+                   "Les liens signés remplacent les {{…}} à l'envoi.", *drafts]
         card = PendingActionCard(action_id="",action_type=action,title="Replanification",summary=summary,
-            status=ActionStatus.awaiting_confirmation,rows=rows,effects=drafts,warnings=[warning,*warnings],preview_only=True,confirm_url="",cancel_url="")
-        return PrepareResult("ready",summary,preview=dict(changes=changes,snapshots=snapshots,drafts=drafts,
+            status=ActionStatus.awaiting_confirmation,rows=rows,effects=effects,warnings=warnings,
+            confirm_url="",cancel_url="")
+        return PrepareResult("ready",summary,preview=dict(changes=changes,snapshots=snapshots,messages=messages,
             rows=[r.model_dump() for r in rows]),card=card)
 
+    def replace(self, p):
+        """Put another assessor on an interview the backend lists as « à replanifier » (after a withdrawal).
+
+        The backend only allows a replacement on a vacant seat, and lists the eligible substitutes itself.
+        """
+        wanted = normalize(str(p.get("candidate") or ""))
+
+        def matches(iv):
+            label = normalize(iv["candidate"]["full_name"] or iv["candidate"]["id"])
+            words = set(wanted.split())
+            return wanted in (normalize(iv["id"]), label) or bool(words) and words <= set(label.split())
+
+        items = [it for it in self.get("replanning") if matches(it["interview"])]
+        if not items:
+            if any(matches(iv) and iv["status"] in ("proposed","invited","confirmed") for iv in self.interviews()):
+                return PrepareResult("blocked","Le backend ne remplace un évaluateur qu'après son désistement : "
+                                               "l'entretien doit être « à replanifier ». L'évaluateur concerné doit "
+                                               "d'abord se désister depuis son espace.")
+            return PrepareResult("not_found","Aucun entretien à replanifier pour ce candidat.")
+        if len(items) > 1:
+            return PrepareResult("ambiguous","Plusieurs entretiens correspondent : lequel ?",
+                                 options=[it["interview"]["id"] for it in items])
+        iv, vacancies = items[0]["interview"], items[0]["vacancies"]
+        if p.get("current_assessor"):
+            current = normalize(str(p["current_assessor"]))
+            vacancies = [v for v in vacancies if v["withdrawn_assessor"] and (
+                v["withdrawn_assessor"]["id"] == p["current_assessor"]
+                or normalize(v["withdrawn_assessor"]["full_name"] or "").startswith(current))]
+        if not vacancies:
+            return PrepareResult("not_found","Aucun poste vacant pour cet évaluateur sur cet entretien.")
+        if len(items[0]["vacancies"]) > 1:
+            return PrepareResult("blocked",f"{len(items[0]['vacancies'])} postes vacants sur cet entretien : "
+                                           "utilisez la replanification après désistement.")
+        vacancy = vacancies[0]
+        new = normalize(str(p.get("new_assessor") or ""))
+        found = [s for s in vacancy["suggestions"]
+                 if s["assessor_id"] == p.get("new_assessor") or (new and normalize(s["full_name"]).startswith(new))]
+        if not found:
+            return PrepareResult("blocked",f"« {p.get('new_assessor')} » n'est pas proposé(e) par le backend pour "
+                                           f"« {vacancy['skill_label']} » (compétence ou disponibilité).")
+        if len(found) > 1:
+            return PrepareResult("ambiguous","Plusieurs évaluateurs correspondent : lequel ?",
+                                 options=[s["full_name"] for s in found])
+        chosen = found[0]
+        if not chosen["eligible"]:
+            return PrepareResult("blocked",f"{chosen['full_name']} ne peut pas prendre ce créneau : "
+                                           + ", ".join(chosen["reasons"] or ["indisponible"]) + ".")
+        proposals = [(iv,"replace",local(iv["starts_at"]),
+                      [dict(skill_id=vacancy["skill_id"],assessor_id=chosen["assessor_id"])])]
+        return self.preview("replace_assessor",proposals,names={chosen["assessor_id"]:chosen["full_name"]},
+                            reason=p.get("reason") or "Remplacement")
+
     def confirm(self,action):
-        fresh = (self.withdrawal(action.params) if action.action_type=="reschedule_after_withdrawal"
-                 else self.candidate(action.params))
+        recompute = {"reschedule_after_withdrawal":self.withdrawal,"candidate_reschedule_request":self.candidate,
+                     "replace_assessor":self.replace}[action.action_type]
+        fresh = recompute(action.params)
         if fresh.status!="ready" or action.preview!=fresh.preview:
             raise StaleDataError("Nouvelle proposition requise.")
-        raise BackendUnavailableError("Confirmation bloquée. Le backend ne garantit pas l'envoi et l'annulation des rappels.")
+        changes, messages = action.preview["changes"], action.preview["messages"]
+        moved = {c["interview_id"] for c in changes}
+        with_change = [m for m in messages if moved & set(m["interview_ids"])]
+        others = [m for m in messages if not moved & set(m["interview_ids"])]
+        result, notes, emails = {}, [], 0
+        if changes:
+            body = dict(changes=changes,dry_run=False,messages=with_change)
+            if with_change:
+                body["approval"] = approval(self.user,action.id,with_change)
+            out = self.backend._request(self.user,"POST","/evaluation/replanning/apply",
+                                        headers={"Idempotency-Key":action.id},json=body)
+            if out.get("applied") is not True:
+                raise StaleDataError("Le backend n'a pas appliqué la replanification.")
+            result["replanning"], emails = out, out.get("emails_queued", 0)
+        if others:
+            try:
+                sent = self.backend.send_approved_messages(self.user,others,f"{action.id}.msg" if changes else action.id)
+                result["messages"], emails = sent, emails + len(sent)
+            except AgentError as exc:
+                if not changes:
+                    raise
+                # The slots already moved: report the e-mail problem, never replay the replanning.
+                result["messages_error"] = exc.message
+                notes.append("Demandes de disponibilité non confirmées : vérifier dans « messages candidats ».")
+        message = (f"{len(moved)} entretien(s) mis à jour. " if changes else "Aucun entretien déplacé. ")
+        message += f"{emails} e-mail(s) mis en file d'envoi par le backend."
+        card = ActionResultCard(action_id=action.id,action_type=action.action_type,status=ActionStatus.executed,
+                                title="Replanification appliquée" if changes else "Message envoyé",
+                                message=message,details=[r["label"] for r in action.preview["rows"]] + notes)
+        return result, card

@@ -21,7 +21,8 @@ from app.schemas.scheduling import (
     InterviewSnapshot,
     RescheduleChange,
 )
-from app.tools.backend_client import BackendClient
+from app.actions.stage7 import Stage7
+from app.tools.backend_client import BackendClient, HttpBackendClient
 
 
 def label_matches(text: str, label: str) -> bool:
@@ -132,6 +133,8 @@ class ReplaceAssessor(ActionSpec):
                 change.substitute_assessor_id]
 
     def prepare(self, params: dict, user: UserContext, backend: BackendClient) -> PrepareResult:
+        if isinstance(backend, HttpBackendClient):
+            return Stage7(backend, user).replace(params)
         refusal, change = self._plan(params, user, backend)
         if refusal:
             return refusal
@@ -155,6 +158,8 @@ class ReplaceAssessor(ActionSpec):
 
     def execute(self, action: PendingAction, user: UserContext, backend: BackendClient
                 ) -> tuple[dict, ActionResultCard]:
+        if isinstance(backend, HttpBackendClient):
+            return Stage7(backend, user).confirm(action)
         proposed = RescheduleChange.model_validate({k: v for k, v in action.preview.items() if k != "reason"})
         refusal, fresh = self._plan(action.params, user, backend)
         if refusal or self._signature(fresh) != self._signature(proposed):

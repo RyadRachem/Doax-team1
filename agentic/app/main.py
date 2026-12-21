@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from collections.abc import Callable
 from datetime import date, datetime
 from app.actions.stage7 import ZONE
@@ -44,7 +45,21 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
                    else HttpBackendClient(settings.backend_base_url))
     model_factory = chat_model_factory or get_agent_model  # tool calling
 
-    app = FastAPI(title="Doxa agentic service", version="0.4.0")
+    # Hybrid RAG holds open stores: close them when the app stops. FastAPI 0.168 has no
+    # add_event_handler any more, so this goes through the lifespan.
+    opened = None
+    if rag is None and settings.rag_mode == "hybrid":
+        rag = opened = open_hybrid_rag(settings.rag_chroma_path, settings.rag_index_path)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        try:
+            yield
+        finally:
+            if opened is not None:
+                opened.close()
+
+    app = FastAPI(title="Doxa agentic service", version="0.4.0", lifespan=lifespan)
     conversations = ConversationStore(settings.sqlite_path)
     app.state.backend = backend
     app.state.auth_backend = auth_backend or RoleBackend(base_url=settings.backend_base_url)
@@ -53,9 +68,6 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
         max_questions=settings.max_questions, default_language=settings.default_language)
 
     # Orchestration: a team of agents, with the code planner as fallback (or alone if ORCHESTRATOR_MODE=code).
-    if rag is None and settings.rag_mode == "hybrid":
-        rag = open_hybrid_rag(settings.rag_chroma_path, settings.rag_index_path)
-        app.add_event_handler("shutdown", rag.close)
     rag = rag or MockRagClient()
     kits = kit_writer_factory or (lambda: KitAgent(model_factory, rag))
     app.state.kit_store = KitStore(settings.sqlite_path)

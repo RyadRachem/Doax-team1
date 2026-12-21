@@ -79,6 +79,10 @@ class DeclareUnavailability(ActionSpec):
         message = "Indisponibilité enregistrée."
         if fresh:
             message += f" L'évaluateur interne est prévenu pour {len(fresh)} entretien(s)."
+        if result.get("unavailability_error"):
+            # Real backend: the withdrawal went through, the calendar block did not. Say both.
+            message = (f"Désistement enregistré pour {len(result.get('withdrawn_interviews', []))} entretien(s). "
+                       f"Indisponibilité non enregistrée : {result['unavailability_error']}")
         card = ActionResultCard(action_id=action.id, action_type=self.action_type, status=ActionStatus.executed,
                                 title="Indisponibilité déclarée", message=message,
                                 details=[f"{i.candidate_label} : {fmt_dt(i.start)}" for i in fresh])

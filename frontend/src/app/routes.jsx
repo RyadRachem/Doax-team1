@@ -11,6 +11,7 @@ import { NotFoundPage } from '../pages/shared/ErrorPages.jsx';
 
 import ResponsableDashboardPage from '../pages/responsable/ResponsableDashboardPage.jsx';
 import ResponsableRequestsPage from '../pages/responsable/ResponsableRequestsPage.jsx';
+import ResponsableAssistantPage from '../pages/responsable/ResponsableAssistantPage.jsx';
 import ResponsableGridsPage from '../pages/responsable/ResponsableGridsPage.jsx';
 import ResponsableShortlistsPage from '../pages/responsable/ResponsableShortlistsPage.jsx';
 import ResponsableDecisionsPage from '../pages/responsable/ResponsableDecisionsPage.jsx';
@@ -80,6 +81,10 @@ export const router = createBrowserRouter([
       {
         path: '/mes-demandes',
         element: <RoleRoute viewsByRole={{ [ROLES.RESPONSABLE]: ResponsableRequestsPage }} />,
+      },
+      {
+        path: '/assistant',
+        element: <RoleRoute viewsByRole={{ [ROLES.RESPONSABLE]: ResponsableAssistantPage }} />,
       },
       {
         path: '/grilles-evaluation',

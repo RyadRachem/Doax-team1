@@ -71,7 +71,7 @@ function HighlightedExcerpt({ text, keywords, className = 'rc-ai-card__excerpt' 
 /* Carte de proposition soumise à confirmation humaine explicite              */
 /* -------------------------------------------------------------------------- */
 
-function ConfirmationMessageCard({ message, actor, onResolved }) {
+export function ConfirmationMessageCard({ message, actor, onResolved }) {
   const { showToast } = useToast();
   const { action } = message;
   const [reason, setReason] = useState(action.defaultReason || '');

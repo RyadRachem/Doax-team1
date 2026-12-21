@@ -2,10 +2,20 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.context import request_id_var
-from app.models import AuditLog
+from app.core.context import ai_assisted_var, operation_key_var, request_id_var
+from app.models import AuditLog, User
 
-_MASKED_KEYS = {"email", "phone", "contact", "password", "password_hash", "token", "token_hash"}
+_MASKED_KEYS = {
+    "email",
+    "phone",
+    "contact",
+    "password",
+    "password_hash",
+    "token",
+    "token_hash",
+    "confirm_url",
+    "reschedule_url",
+}
 
 
 def mask(value: Any) -> Any:
@@ -32,9 +42,13 @@ def record(
     before: dict | None = None,
     after: dict | None = None,
 ) -> None:
+    actor = db.get(User, actor_id) if actor_id is not None else None  # identity map, no query
     db.add(
         AuditLog(
             actor_id=actor_id,
+            actor_role=actor.role.value if actor is not None else None,
+            ai_assisted=ai_assisted_var.get(),
+            operation_key=operation_key_var.get(),
             action=action,
             entity_type=entity_type,
             entity_id=entity_id,

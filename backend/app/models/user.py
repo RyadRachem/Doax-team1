@@ -13,6 +13,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -84,6 +85,10 @@ class AuditLog(Base):
     before: Mapped[dict | None] = mapped_column(JSON)
     after: Mapped[dict | None] = mapped_column(JSON)
     request_id: Mapped[str | None] = mapped_column(String(64))
+    actor_role: Mapped[str | None] = mapped_column(String(30))
+    # Change made through the AI assistant (X-AI-Assisted header). Indicator only.
+    ai_assisted: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    operation_key: Mapped[str | None] = mapped_column(String(100))  # Idempotency-Key / action id
     at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), index=True
     )

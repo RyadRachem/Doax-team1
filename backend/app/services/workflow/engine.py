@@ -11,7 +11,15 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, forbidden
 from app.core.security import utcnow
-from app.models import Role, StatusHistory, User
+from app.models import (
+    Application,
+    Evaluation,
+    Interview,
+    InterviewAssignment,
+    Role,
+    StatusHistory,
+    User,
+)
 from app.services import audit
 from app.services.events import StatusChangedEvent, on_status_changed
 from app.services.hooks import after_commit
@@ -228,3 +236,126 @@ def apply(
     )
     after_commit(db, lambda: on_status_changed(event))
     return transition
+
+
+# ---- Stage 7: interviews, assessor assignments, evaluations ----
+# Some moves are made by the system (candidate confirmation, last evaluation submitted), so the
+# actor may be None. Every move writes status history and the audit log.
+
+INTERVIEW_MOVES: set[tuple[str, str]] = {
+    ("proposed", "invited"),  # every assessor accepted: the candidate is invited
+    ("proposed", "to_reschedule"),  # an assessor declined or withdrew
+    ("invited", "confirmed"),  # candidate confirms (the "scheduled" state)
+    ("invited", "held"),  # first evaluation submitted
+    ("confirmed", "held"),
+    ("held", "evaluated"),  # every active assessor submitted
+    ("invited", "to_reschedule"),  # an assessor withdrew
+    ("confirmed", "to_reschedule"),
+    ("to_reschedule", "invited"),  # replanned (new slot, or replaced before confirmation)
+    ("to_reschedule", "confirmed"),  # assessor replaced, candidate had confirmed
+    ("to_reschedule", "proposed"),  # never invited: the new assessors must accept first
+    ("invited", "invited"),  # rescheduled again before confirmation
+    ("confirmed", "invited"),  # moved to a new slot: the candidate must confirm again
+    ("proposed", "cancelled"),
+    ("invited", "cancelled"),
+    ("confirmed", "cancelled"),
+    ("to_reschedule", "cancelled"),
+}
+
+
+def move_interview(
+    db: Session, iv: Interview, to: str, actor_id: int | None, reason: str | None = None
+) -> None:
+    old = iv.status
+    if (old, to) not in INTERVIEW_MOVES:
+        raise AppError(
+            409,
+            "invalid_status",
+            "This action is not allowed in the current status",
+            [{"status": old, "to": to}],
+        )
+    iv.status = to
+    iv.version += 1
+    db.add(
+        StatusHistory(
+            entity_type="interview",
+            entity_id=iv.id,
+            from_status=old,
+            to_status=to,
+            actor_id=actor_id,
+            reason=reason,
+        )
+    )
+    audit.record(
+        db,
+        actor_id=actor_id,
+        action="interview_status_changed",
+        entity_type="interview",
+        entity_id=iv.public_id,
+        before={"status": old},
+        after={"status": to, "reason": reason},
+    )
+
+
+def mark_application_evaluated(db: Session, app: Application, actor_id: int | None) -> None:
+    if app.status == "evaluated":
+        return
+    old = app.status
+    app.status = "evaluated"
+    app.version += 1
+    db.add(
+        StatusHistory(
+            entity_type="application",
+            entity_id=app.id,
+            from_status=old,
+            to_status="evaluated",
+            actor_id=actor_id,
+        )
+    )
+    audit.record(
+        db,
+        actor_id=actor_id,
+        action="application_evaluated",
+        entity_type="application",
+        entity_id=app.public_id,
+        before={"status": old},
+        after={"status": "evaluated"},
+    )
+
+
+def withdraw_interview_assignment(a: InterviewAssignment, reason: str, at) -> None:
+    """An assessor leaves an interview. The row is kept as history."""
+    a.status = "withdrawn"
+    a.withdrawal_reason = reason
+    a.withdrawn_at = at
+
+
+def mark_evaluation_submitted(ev: Evaluation, at) -> None:
+    ev.status = "submitted"
+    ev.submitted_at = at
+    ev.version += 1
+
+
+# ---- assessor answers to a proposal ----
+
+ASSIGNMENT_RESPONSES: set[tuple[str, str]] = {
+    ("pending", "accepted"),
+    ("pending", "declined"),
+}
+
+
+def respond_to_assignment(a: InterviewAssignment, response: str, at) -> None:
+    """The assessor accepts or declines. A declined row is also withdrawn: it frees the slot."""
+    if (a.response, response) not in ASSIGNMENT_RESPONSES:
+        raise AppError(
+            409,
+            "already_responded",
+            "You have already answered this proposal",
+            [{"response": a.response}],
+        )
+    a.response = response
+    a.responded_at = at
+    if response == "declined":
+        a.status = "withdrawn"
+        a.withdrawal_reason = "declined"
+        a.withdrawn_at = at

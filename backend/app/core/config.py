@@ -44,6 +44,12 @@ class Settings(BaseSettings):
     smtp_timeout: float = 5.0
 
     business_timezone: str = "Africa/Algiers"
+    # Interview working hours, in the business timezone.
+    work_days: str = "sun,mon,tue,wed,thu"
+    work_start: str = "08:30"
+    work_end: str = "16:30"
+    # Base URL of the web app, used in links sent to candidates.
+    public_app_url: str = "http://localhost:3000"
     password_min_length: int = 10
 
     @property

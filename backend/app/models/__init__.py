@@ -1,4 +1,27 @@
 from app.models.base import Base
+from app.models.candidate import (
+    Application,
+    Candidate,
+    CandidateDocument,
+    CvEducation,
+    CvExperience,
+    CvProfile,
+    CvProject,
+    CvSkillEvidence,
+)
+from app.models.evaluation import (
+    BOOKED_STATUSES,
+    HOLDING_RESPONSES,
+    Availability,
+    Evaluation,
+    EvaluationScore,
+    Interview,
+    InterviewAssignment,
+    Notification,
+    Skill,
+    Unavailability,
+    UserSkill,
+)
 from app.models.misc import Assignment, EmailLog, StatusHistory
 from app.models.posting import (
     DOCUMENT_TYPES,
@@ -20,6 +43,25 @@ from app.models.request import (
 from app.models.user import AuditLog, RefreshToken, Role, User
 
 __all__ = [
+    "BOOKED_STATUSES",
+    "HOLDING_RESPONSES",
+    "Notification",
+    "Unavailability",
+    "Availability",
+    "Evaluation",
+    "EvaluationScore",
+    "Interview",
+    "InterviewAssignment",
+    "Skill",
+    "UserSkill",
+    "Application",
+    "Candidate",
+    "CandidateDocument",
+    "CvEducation",
+    "CvExperience",
+    "CvProfile",
+    "CvProject",
+    "CvSkillEvidence",
     "DOCUMENT_TYPES",
     "EvaluationGrid",
     "GridCriterion",

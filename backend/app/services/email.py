@@ -120,3 +120,14 @@ def notify_missing(
             missing_hash_value=digest,
         )
         return True
+
+
+def deliver_after_commit(db: Session, **kwargs) -> None:
+    """Queue one e-mail (send + email_log row) that goes out only if the transaction commits."""
+    from app.services.hooks import after_commit
+
+    def _send() -> None:
+        with independent_session() as s:
+            deliver(s, **kwargs)
+
+    after_commit(db, _send)

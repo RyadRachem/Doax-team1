@@ -15,8 +15,12 @@ from app.middleware.logging import AccessLogMiddleware
 from app.middleware.rate_limit import RateLimitMiddleware
 from app.middleware.request_id import RequestIdMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
+from app.modules.gestion_assesseurs.router import router as assessor_router
 from app.modules.gestion_auth.router import protected_router as auth_protected
 from app.modules.gestion_auth.router import public_router as auth_public
+from app.modules.gestion_evaluateur_interne.proposals_router import router as evaluator_router
+from app.modules.gestion_evaluateur_interne.router import public_router as evaluation_public
+from app.modules.gestion_evaluateur_interne.router import router as evaluation_router
 from app.modules.gestion_manager.router import router as requests_router
 from app.modules.gestion_recruteur.router import router as recruiter_router
 from app.modules.gestion_rh.assignments_router import router as assignments_router
@@ -28,6 +32,11 @@ TAGS = [
     {"name": "gestion_manager", "description": "Manager: requests, grid, opinions"},
     {"name": "gestion_recruteur", "description": "Recruiter: posting, strategy, applications"},
     {"name": "gestion_rh", "description": "HR: users, assignments, audit"},
+    {
+        "name": "gestion_evaluateur_interne",
+        "description": "Internal evaluator: interviews (stage 7)",
+    },
+    {"name": "gestion_assesseurs", "description": "Assessor: my interviews, evaluations"},
     {"name": "system", "description": "Health"},
 ]
 
@@ -89,6 +98,10 @@ def create_app() -> FastAPI:
     app.include_router(review_router)
     app.include_router(assignments_router)
     app.include_router(recruiter_router)
+    app.include_router(evaluation_router)
+    app.include_router(evaluation_public)
+    app.include_router(evaluator_router)
+    app.include_router(assessor_router)
     return app
 
 

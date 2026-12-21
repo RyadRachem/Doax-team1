@@ -6,7 +6,14 @@ PREFIXES = {
     "candidate": "cand",
     "application": "app",
     "document": "doc",
+    "profile": "prof",
     "interview": "int",
+    "interview_assignment": "iasg",
+    "evaluation": "eval",
+    "skill": "skl",
+    "availability": "avl",
+    "unavailability": "una",
+    "notification": "ntf",
     "audit": "aud",
 }
 

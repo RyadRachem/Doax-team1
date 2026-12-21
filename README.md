@@ -28,3 +28,11 @@ docker compose down -v           # stop and erase the database
 Seed accounts: `hr@doxa.local` (password `FIRST_HR_PASSWORD` in `backend/.env`), and
 `manager@`, `recruiter@`, `evaluator@`, `assessor@doxa.local` (password `SEED_DEMO_PASSWORD`).
 Copy `backend/.env.example` to `backend/.env` first on a new machine.
+
+Demo data (dev only, once the containers are up; run from `backend/`):
+
+```bash
+.venv/Scripts/python scripts/seed_cv_demo.py          # the CV example from docs/
+.venv/Scripts/python scripts/seed_evaluation_demo.py  # stage 7: evaluator, 4 assessors, 5 shortlisted candidates
+```
+The extra assessors are `assessor2@`, `assessor3@`, `assessor4@doxa.local` (password `SEED_DEMO_PASSWORD`).

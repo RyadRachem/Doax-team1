@@ -52,3 +52,19 @@ Auth = authentication, Own = ownership/assignment, Stage = workflow stage. "n/a"
 | GET /requests/{id}/grid | JWT | staff | scope | any | n/a | 403, 404 | test_manager_builds_grid_after_approval, test_grid_roles_and_scope |
 | GET /requests/{id}/grid/versions | JWT | manager, hr | scope | any | n/a | 404 | test_locked_grid_needs_a_reason_and_creates_a_new_version |
 | PUT /requests/{id}/grid | JWT | manager | owner | approved | criteria, weights, scale, meanings, skill belongs to request, version, reason after lock | 403, 404, 409, 422 | test_grid_validation_422, test_grid_skill_must_belong_to_the_request, test_grid_edit_before_lock_*, test_locked_grid_* |
+
+## Phase 7: assessor calendar and interview proposals
+
+The calendar is a view over interviews (via `interview_assignments`) and `unavailabilities`; there is no calendar table. Check order: authentication, role (403), scope in SQL (404), status (409).
+
+| Endpoint | Auth | Role | Own | Stage | Input validation | Errors | Tests |
+|---|---|---|---|---|---|---|---|
+| GET /assessor/calendar?from=&to= | JWT | assessor | SQL scope: active interview assignment + request assignment in force | n/a | aware datetimes, to > from, range <= 62 days | 401, 403, 422 | test_proposal_is_tentative_and_blocks_the_slot, test_calendar_shows_own_events_only_and_others_are_404, test_calendar_range_is_validated, test_expired_assignment_removes_access |
+| POST /assessor/unavailabilities | JWT | assessor | self | n/a | strict, end after start, not in the past, reason <= 300 | 401, 403, 409 (overlaps_interview, unavailability_overlap), 422 | test_unavailability_rules, test_unavailability_blocks_proposals_and_deleting_frees_the_slot |
+| DELETE /assessor/unavailabilities/{id} | JWT | assessor | own, 404 otherwise | n/a | n/a | 401, 403, 404 | test_unavailability_blocks_proposals_and_deleting_frees_the_slot |
+| POST /assessor/interviews/{id}/accept | JWT | assessor | SQL scope, 404 | interview proposed, my answer pending | n/a | 401, 403, 404, 409 (already_responded, invalid_status, interview_past) + invitation e-mail when all accepted | test_all_accept_invites_the_candidate_once, test_double_answer_and_stale_status_are_409, test_expired_assignment_removes_access |
+| POST /assessor/interviews/{id}/decline | JWT | assessor | SQL scope, 404 | interview proposed, my answer pending | optional reason <= 1000 | 401, 403, 404, 409 | test_one_decline_blocks_the_invitation_and_frees_the_slot, test_double_answer_and_stale_status_are_409 |
+| POST /assessor/interviews/{id}/withdraw | JWT | assessor | SQL scope, 404 | proposed, invited, confirmed, to_reschedule; future only | reason required (non-blank) | 401, 403, 404, 409, 422 | test_withdraw_after_invitation_needs_a_reason, test_withdrawal_rules |
+| GET /evaluator/assessors/{id}/calendar?from=&to= | JWT | internal_evaluator | any active assessor, 404 otherwise | n/a | aware datetimes, range | 401, 403, 404, 422 | test_evaluator_sees_busy_blocks_without_candidate_details, test_wrong_role_is_403 |
+| GET /evaluator/assessors/available?start=&end=&skills= | JWT | internal_evaluator | all active assessors | n/a | aware datetimes, range, skills comma-separated (normalized exact match) | 401, 403, 422 | test_available_assessors_match_skills_and_sort, test_wrong_role_is_403 |
+| POST /evaluator/interviews | JWT | internal_evaluator | application in scope (request assignment), 404 | application shortlisted | strict, end after start, 15-480 min, not in the past, one assessor per skill | 401, 403, 404, 409 (every violated rule in details), 422 | test_each_conflict_rule, test_every_violation_is_listed, test_touching_slots_are_allowed, test_past_and_invalid_ranges_are_422, test_concurrent_proposals_only_one_wins, test_evaluator_outside_the_request_gets_404 |

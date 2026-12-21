@@ -32,6 +32,7 @@ from app.modules.gestion_evaluateur_interne.schemas import (
     AssessorSkillsUpdate,
     AssignmentIn,
     AvailabilityOut,
+    CandidateMessageOut,
     CandidateRef,
     CheckOut,
     ConflictOut,
@@ -57,7 +58,15 @@ from app.modules.gestion_evaluateur_interne.schemas import (
     SuggestionsOut,
     VacancyOut,
 )
-from app.services import audit, language, links, scheduling, templates_en, templates_fr
+from app.services import (
+    audit,
+    language,
+    links,
+    scheduling,
+    templates_en,
+    templates_fr,
+)
+from app.services import messages as messages_service
 from app.services.email import deliver_after_commit
 from app.services.hooks import discard_after_commit
 from app.services.workflow.engine import (
@@ -119,16 +128,20 @@ def describe(db: Session, interviews: list[Interview]) -> list[InterviewOut]:
     for a, skill, user in repo.interview_assignments(db, ids):
         by_iv[a.interview_id].append((a, skill, user))
     submitted = repo.submitted_pairs(db, ids)
+    langs = language.cv_languages(db, list({iv.application_id for iv in interviews}))
     out = []
     for iv in interviews:
         app_pid, cand_pid, cand_name, req_pid, title = ctx[iv.id]
         rows = by_iv[iv.id]
         active = {a.assessor_id for a, _, _ in rows if a.status == "active"}
+        cv_lang = langs.get(iv.application_id)
         out.append(
             InterviewOut(
                 id=iv.public_id,
                 application_id=app_pid,
                 candidate=_ref(cand_pid, cand_name),
+                cv_language=cv_lang,
+                email_language=language.email_language(cv_lang),
                 request_id=req_pid,
                 job_title=title,
                 type=iv.type,
@@ -155,6 +168,7 @@ def _assessor_out(a: InterviewAssignment, s: Skill, u: User) -> InterviewAssesso
         skill_label=s.label,
         assessor_id=u.public_id,
         assessor_name=u.full_name,
+        assessor_role=u.role.value,
         status=a.status,
         response=a.response,
         withdrawal_reason=a.withdrawal_reason,
@@ -870,11 +884,14 @@ def dashboard(db: Session, scope: Scope) -> DashboardOut:
                     missing_assessors=[_ref(k, v) for k, v in missing.items()],
                 )
             )
+    app_langs = language.cv_languages(db, [a.id for a, _, _, _ in to_schedule])
     return DashboardOut(
         to_schedule=[
             ApplicationOut(
                 id=a.public_id,
                 candidate=_ref(c.public_id, c.full_name),
+                cv_language=app_langs.get(a.id),
+                email_language=language.email_language(app_langs.get(a.id)),
                 request_id=r.public_id,
                 job_title=p.title,
                 status=a.status,
@@ -944,18 +961,28 @@ def _side(db: Session, iv: Interview) -> ReplanSide:
 
 
 def apply_replanning(db: Session, scope: Scope, actor: User, data: ReplanApplyIn) -> ReplanApplyOut:
-    """All changes or none. Option "replace" keeps the slot (candidate not notified); option
-    "reschedule" moves the interview (new token, status proposed, one e-mail per candidate)."""
+    """All changes or none. Option "replace" keeps the slot; option "reschedule" moves the
+    interview. When `approval` + `messages` are supplied, the approved emails are verified,
+    persisted, and sent (strictly one per affected candidate, including on `replace`)."""
+    content_sha256: str | None = None
+    if not data.dry_run and data.messages:
+        content_sha256 = messages_service.verify_approval(actor, data.approval, data.messages)
+
     ivs: dict[str, Interview] = {}
     for c in sorted(data.changes, key=lambda c: c.interview_id):
         iv = _interview(db, scope, c.interview_id, lock=True)
         _check_version(iv, c.version)
         ivs[c.interview_id] = iv
 
+    app_ids = list({iv.application_id for iv in ivs.values()})
+    cv_langs = language.cv_languages(db, app_ids)
+
     conflicts: list[ConflictOut] = []
     items: list[ReplanResultItem] = []
     reschedule_mail: dict[int, list[tuple[Interview, str]]] = defaultdict(list)
     invite_mail: list[tuple[Interview, str]] = []
+    affected_interviews: dict[str, tuple[Interview, Candidate]] = {}
+    approved_cands = {m.candidate_id for m in data.messages} if not data.dry_run else set()
     now = utcnow()
 
     for idx, c in enumerate(data.changes):
@@ -1071,34 +1098,81 @@ def apply_replanning(db: Session, scope: Scope, actor: User, data: ReplanApplyIn
             move_interview(db, iv, "invited", actor.id, "rescheduled")
             reschedule_mail[app.candidate_id].append((iv, token))
             notified = True
+        after_audit = {
+            "starts_at": iv.starts_at.isoformat(),
+            "status": iv.status,
+            "version": iv.version,
+            "option": c.option,
+        }
+        if not data.dry_run and data.approval is not None and content_sha256 is not None:
+            after_audit["approval"] = {
+                "pending_action_id": data.approval.pending_action_id,
+                "approved_by": data.approval.approved_by,
+                "approved_at": data.approval.approved_at.isoformat(),
+                "content_sha256": content_sha256,
+            }
         audit.record(
             db,
             actor_id=actor.id,
             action="interview_replanned",
             entity_type="interview",
             entity_id=iv.public_id,
-            before={"starts_at": before.starts_at.isoformat(), "status": before.status},
-            after={"starts_at": iv.starts_at.isoformat(), "status": iv.status, "option": c.option},
+            before={
+                "starts_at": before.starts_at.isoformat(),
+                "status": before.status,
+                "version": iv.version - 1,
+            },
+            after=after_audit,
         )
         db.flush()
+        cand = db.get(Candidate, app.candidate_id)
+        affected_interviews[iv.public_id] = (iv, cand)
+        cv_lang = cv_langs.get(app.id)
         items.append(
             ReplanResultItem(
                 interview_id=iv.public_id,
+                candidate_id=cand.public_id,
+                cv_language=cv_lang,
+                email_language=language.email_language(cv_lang),
                 option=c.option,
                 before=before,
                 after=_side(db, iv),
-                candidate_notified=notified,
+                candidate_notified=notified or cand.public_id in approved_cands,
             )
         )
 
     _raise_conflicts(conflicts)
 
+    if data.dry_run:
+        db.rollback()
+        discard_after_commit(db)
+        return ReplanApplyOut(applied=False, items=items, emails_queued=0, messages=[])
+
     emails = 0
+    msg_rows = []
+    if data.messages and data.approval is not None and content_sha256 is not None:
+        msg_rows = messages_service.queue_approved_messages(
+            db,
+            scope,
+            actor,
+            data.approval,
+            data.messages,
+            content_sha256=content_sha256,
+            allowed_interviews=affected_interviews,
+        )
+        emails += len(msg_rows)
+
     for iv, token in invite_mail:
+        app = db.get(Application, iv.application_id)
+        cand = db.get(Candidate, app.candidate_id)
+        if cand.public_id in approved_cands:
+            continue
         if send_invitation(db, iv, token):
             emails += 1
     for cand_id, entries in reschedule_mail.items():
         cand = db.get(Candidate, cand_id)
+        if cand.public_id in approved_cands:
+            continue
         title = (
             db.scalar(
                 select(JobPosting.title)
@@ -1113,7 +1187,9 @@ def apply_replanning(db: Session, scope: Scope, actor: User, data: ReplanApplyIn
             cand,
             "interview_rescheduled",
             entries[0][0].public_id,
-            templates_fr.interviews_rescheduled(cand.full_name or "", title, blocks),
+            candidate_templates(db, entries[0][0]).interviews_rescheduled(
+                cand.full_name or "", title, blocks
+            ),
         ):
             emails += 1
         else:
@@ -1121,11 +1197,14 @@ def apply_replanning(db: Session, scope: Scope, actor: User, data: ReplanApplyIn
                 if it.interview_id in {iv.public_id for iv, _ in entries}:
                     it.candidate_notified = False
 
-    if data.dry_run:
-        db.rollback()
-        discard_after_commit(db)
-        return ReplanApplyOut(applied=False, items=items, emails_queued=0)
-    return ReplanApplyOut(applied=True, items=items, emails_queued=emails)
+    return ReplanApplyOut(
+        applied=True,
+        items=items,
+        emails_queued=emails,
+        messages=[
+            CandidateMessageOut(**d) for d in messages_service.describe_messages(db, msg_rows)
+        ],
+    )
 
 
 # ---- candidate confirmation (public, by token) ----

@@ -31,6 +31,9 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
     "assessor.find_available": frozenset({_IE}),
     "reschedule_request.read": frozenset({_IE}),
     "reschedule_request.resolve": frozenset({_IE}),
+    "candidate_message.send": frozenset({_IE}),
+    "candidate_message.read": frozenset({_IE}),
+    "candidate_message.retry": frozenset({_IE}),
     # Assessor
     "assessor.my_interviews": frozenset({_AS}),
     "assessor.evaluate": frozenset({_AS}),

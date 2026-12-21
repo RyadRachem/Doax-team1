@@ -6,6 +6,7 @@ from decimal import Decimal
 from sqlalchemy import (
     JSON,
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -333,4 +334,44 @@ class InterviewReminder(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancel_reason: Mapped[str | None] = mapped_column(String(60))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+MESSAGE_KINDS = ("replanning", "clarification", "availability_request")
+MESSAGE_STATUSES = ("queued", "sent", "failed", "unknown")
+
+
+class CandidateMessage(Base):
+    """A candidate e-mail whose exact content a human approved (through the agent's pending
+    action). The backend sends this content only, after commit; links are substituted at send
+    time and never stored."""
+
+    __tablename__ = "candidate_messages"
+    __table_args__ = (
+        CheckConstraint(f"kind IN {_in(MESSAGE_KINDS)}", name="kind"),
+        CheckConstraint(f"status IN {_in(MESSAGE_STATUSES)}", name="status"),
+        CheckConstraint("language IN ('fr','en')", name="language"),
+        UniqueConstraint("operation_key", "candidate_id", name="uq_candidate_messages_op_cand"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    public_id: Mapped[str] = mapped_column(
+        String(40), unique=True, default=lambda: new_public_id("msg")
+    )
+    operation_key: Mapped[str] = mapped_column(String(100), index=True)  # pending action id
+    kind: Mapped[str] = mapped_column(String(30))
+    candidate_id: Mapped[int] = mapped_column(ForeignKey("candidates.id"))
+    primary_interview_id: Mapped[int] = mapped_column(ForeignKey("interviews.id"), index=True)
+    interview_ids: Mapped[list] = mapped_column(JSON)  # public ids, for link placeholders
+    language: Mapped[str] = mapped_column(String(2))
+    subject: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str] = mapped_column(Text)  # as approved (placeholders not substituted)
+    content_sha256: Mapped[str] = mapped_column(String(64))  # of the whole approved operation
+    approved_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    approved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ai_assisted: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(10), default="queued")
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str | None] = mapped_column(String(300))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

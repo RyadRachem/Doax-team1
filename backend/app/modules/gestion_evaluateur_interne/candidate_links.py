@@ -117,11 +117,14 @@ def _visible(scope: Scope):
 
 def _out(db: Session, req, iv, app, cand) -> RescheduleRequestOut:
     resolver = db.get(User, req.resolved_by) if req.resolved_by else None
+    cv_lang = language.cv_languages(db, [app.id])[app.id]
     return RescheduleRequestOut(
         id=req.public_id,
         interview_id=iv.public_id,
         application_id=app.public_id,
         candidate=CandidateRef(id=cand.public_id, full_name=cand.full_name),
+        cv_language=cv_lang,
+        email_language=language.email_language(cv_lang),
         interview_status=iv.status,
         interview_starts_at=iv.starts_at,
         interview_ends_at=iv.ends_at,

@@ -438,3 +438,29 @@ def mark_reminder(r: InterviewReminder, status: str, at, reason: str | None = No
     if status == "cancelled":
         r.cancelled_at = at
         r.cancel_reason = reason
+
+
+# ---- approved candidate messages ----
+
+MESSAGE_MOVES = {
+    ("queued", "sent"),
+    ("queued", "failed"),
+    ("queued", "unknown"),
+    ("failed", "queued"),  # retried by a human
+    ("unknown", "queued"),  # resent only after a human checked it did not arrive
+}
+
+
+def mark_message(msg, status: str, at, error: str | None = None) -> None:
+    if (msg.status, status) not in MESSAGE_MOVES:
+        raise AppError(
+            409,
+            "invalid_status",
+            "This message cannot change to that status",
+            [{"status": msg.status, "to": status}],
+        )
+    msg.status = status
+    if status == "sent":
+        msg.sent_at = at
+    if status in ("failed", "unknown"):
+        msg.last_error = error

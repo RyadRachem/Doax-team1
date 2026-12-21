@@ -16,6 +16,7 @@ PREFIXES = {
     "notification": "ntf",
     "reschedule_request": "rrq",
     "reminder": "rem",
+    "message": "msg",
     "audit": "aud",
 }
 

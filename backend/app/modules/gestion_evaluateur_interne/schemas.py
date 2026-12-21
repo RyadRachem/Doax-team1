@@ -164,6 +164,7 @@ class InterviewAssessorOut(BaseModel):
     skill_label: str
     assessor_id: str
     assessor_name: str
+    assessor_role: str = "assessor"
     status: str
     response: str
     withdrawal_reason: str | None
@@ -179,6 +180,8 @@ class InterviewOut(BaseModel):
     id: str
     application_id: str
     candidate: CandidateRef
+    cv_language: str | None = None
+    email_language: Literal["fr", "en"] = "fr"
     request_id: str
     job_title: str | None
     type: str
@@ -220,6 +223,8 @@ class RemindOut(BaseModel):
 class ApplicationOut(BaseModel):
     id: str
     candidate: CandidateRef
+    cv_language: str | None = None
+    email_language: Literal["fr", "en"] = "fr"
     request_id: str
     job_title: str | None
     status: str
@@ -272,9 +277,74 @@ class ReplanChange(Strict):
         return self
 
 
+class ApprovalMetadata(Strict):
+    """Proof of human approval from the AI assistant's PENDING ACTION card."""
+
+    pending_action_id: Annotated[
+        str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Za-z0-9._:-]{1,100}$")
+    ]
+    approved_by: Ref
+    approved_at: AwareDatetime
+    content_sha256: Annotated[
+        str, StringConstraints(strip_whitespace=True, pattern=r"^[A-Fa-f0-9]{64}$")
+    ]
+
+
+MessageKind = Literal["replanning", "clarification", "availability_request"]
+
+
+class ApprovedMessageIn(Strict):
+    candidate_id: Ref
+    interview_ids: list[Ref] = Field(min_length=1, max_length=20)
+    kind: MessageKind = "replanning"
+    language: Literal["fr", "en"] | None = None
+    subject: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    body: Annotated[str, StringConstraints(min_length=1, max_length=10000)]
+
+    @field_validator("interview_ids")
+    @classmethod
+    def _unique_interviews(cls, v: list[str]) -> list[str]:
+        if len(set(v)) != len(v):
+            raise ValueError("duplicate_interview")
+        return v
+
+
+class CandidateMessageBatchIn(Strict):
+    """Standalone approved emails (clarification or availability request, no slot change)."""
+
+    approval: ApprovalMetadata
+    messages: list[ApprovedMessageIn] = Field(min_length=1, max_length=50)
+
+
+class CandidateMessageOut(BaseModel):
+    id: str
+    operation_key: str
+    kind: str
+    candidate_id: str
+    interview_ids: list[str]
+    language: str
+    subject: str
+    content_sha256: str
+    approved_by: str
+    approved_at: datetime
+    ai_assisted: bool
+    status: str
+    attempts: int
+    last_error: str | None
+    sent_at: datetime | None
+    created_at: datetime
+
+
+class CandidateMessageRetryIn(Strict):
+    # Required when retrying an `unknown` SMTP outcome (human confirms it did not arrive).
+    confirm_unknown_resend: bool = False
+
+
 class ReplanApplyIn(Strict):
     changes: list[ReplanChange] = Field(min_length=1, max_length=50)
     dry_run: bool = False
+    approval: ApprovalMetadata | None = None
+    messages: list[ApprovedMessageIn] = Field(default_factory=list, max_length=50)
 
     @field_validator("changes")
     @classmethod
@@ -282,6 +352,12 @@ class ReplanApplyIn(Strict):
         if len({c.interview_id for c in v}) != len(v):
             raise ValueError("duplicate_interview")
         return v
+
+    @model_validator(mode="after")
+    def _approval_matches_messages(self) -> "ReplanApplyIn":
+        if not self.dry_run and ((self.approval is None) != (len(self.messages) == 0)):
+            raise ValueError("approval_and_messages_must_be_sent_together")
+        return self
 
 
 class ReplanSide(BaseModel):
@@ -293,6 +369,9 @@ class ReplanSide(BaseModel):
 
 class ReplanResultItem(BaseModel):
     interview_id: str
+    candidate_id: str | None = None
+    cv_language: str | None = None
+    email_language: Literal["fr", "en"] | None = None
     option: str
     before: ReplanSide
     after: ReplanSide
@@ -303,6 +382,7 @@ class ReplanApplyOut(BaseModel):
     applied: bool
     items: list[ReplanResultItem]
     emails_queued: int
+    messages: list[CandidateMessageOut] = Field(default_factory=list)
 
 
 class ConfirmOut(BaseModel):
@@ -415,6 +495,8 @@ class RescheduleRequestOut(BaseModel):
     interview_id: str
     application_id: str
     candidate: CandidateRef
+    cv_language: str | None = None
+    email_language: Literal["fr", "en"] = "fr"
     interview_status: str
     interview_starts_at: datetime
     interview_ends_at: datetime

@@ -41,6 +41,22 @@ def interview_invitation(candidate_name: str, job_title: str, iv: dict) -> tuple
     return subject, body
 
 
+def interviews_rescheduled(
+    candidate_name: str, job_title: str, interviews: list[dict]
+) -> tuple[str, str]:
+    subject = f"Doxa: new time for your interview ({job_title})"
+    blocks = "\n".join(_interview_block(iv) for iv in interviews)
+    body = (
+        f"Dear {candidate_name},\n\n"
+        f'Your interview for the position "{job_title}" had to be moved. '
+        "Here is the new schedule, replacing the previous one:\n\n"
+        f"{blocks}\n"
+        "Please confirm your attendance again using the link above.\n\n"
+        "Doxa"
+    )
+    return subject, body
+
+
 def candidate_reminder(candidate_name: str, job_title: str, iv: dict) -> tuple[str, str]:
     subject = f"Doxa: reminder of your interview tomorrow ({job_title})"
     body = (

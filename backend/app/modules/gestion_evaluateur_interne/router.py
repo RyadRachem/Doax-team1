@@ -13,6 +13,9 @@ from app.modules.gestion_evaluateur_interne.schemas import (
     AssessorOut,
     AssessorPage,
     AssessorSkillsUpdate,
+    CandidateMessageBatchIn,
+    CandidateMessageOut,
+    CandidateMessageRetryIn,
     ChangeRequestAck,
     ChangeRequestIn,
     CheckOut,
@@ -38,6 +41,7 @@ from app.modules.gestion_evaluateur_interne.schemas import (
     SuggestionsOut,
 )
 from app.services import idempotency
+from app.services import messages as messages_service
 from app.services.idempotency import OptionalKey
 from app.services.permissions import require_permission
 
@@ -252,10 +256,24 @@ def replanning_queue(_: allowed("interview.replan"), scope: CurrentScope, db: Db
 
 @router.post("/replanning/apply", response_model=ReplanApplyOut)
 def apply_replanning(
-    body: ReplanApplyIn, actor: allowed("interview.replan"), scope: CurrentScope, db: DbSession
+    body: ReplanApplyIn,
+    actor: allowed("interview.replan"),
+    scope: CurrentScope,
+    db: DbSession,
+    key: OptionalKey = None,
 ):
     """Applies every change in one transaction (or none). dry_run=true returns the before/after."""
-    return service.apply_replanning(db, scope, actor, body)
+    if body.dry_run:
+        return service.apply_replanning(db, scope, actor, body)
+    op_key = key or (body.approval.pending_action_id if body.approval else None)
+    return idempotency.run(
+        db,
+        user_id=actor.id,
+        key=op_key,
+        endpoint="POST /evaluation/replanning/apply",
+        payload=body.model_dump(mode="json"),
+        work=lambda: service.apply_replanning(db, scope, actor, body),
+    )
 
 
 # ---- candidate (no account: token from the invitation e-mail) ----
@@ -333,4 +351,92 @@ def resolve_reschedule_request(
         endpoint="POST /evaluation/reschedule-requests/{id}/resolve",
         payload={"request_id": request_id, "body": body.model_dump(mode="json")},
         work=lambda: candidate_links.resolve(db, scope, actor, request_id, body),
+    )
+
+
+# ---- approved candidate messages (clarifications, availability requests, delivery status) ----
+
+
+@router.post("/candidate-messages", response_model=list[CandidateMessageOut], status_code=201)
+def send_candidate_messages(
+    body: CandidateMessageBatchIn,
+    actor: allowed("candidate_message.send"),
+    scope: CurrentScope,
+    db: DbSession,
+    key: OptionalKey = None,
+):
+    """Sends human-approved candidate emails (e.g. clarification or availability request)
+    without changing any interview slot."""
+    op_key = key or body.approval.pending_action_id
+
+    def _work():
+        digest = messages_service.verify_approval(
+            actor, body.approval, body.messages, header_key=key
+        )
+        rows = messages_service.queue_approved_messages(
+            db, scope, actor, body.approval, body.messages, content_sha256=digest
+        )
+        return [CandidateMessageOut(**d) for d in messages_service.describe_messages(db, rows)]
+
+    return idempotency.run(
+        db,
+        user_id=actor.id,
+        key=op_key,
+        endpoint="POST /evaluation/candidate-messages",
+        payload=body.model_dump(mode="json"),
+        work=_work,
+        status_code=201,
+    )
+
+
+@router.get("/candidate-messages", response_model=list[CandidateMessageOut])
+def list_candidate_messages(
+    _: allowed("candidate_message.read"),
+    scope: CurrentScope,
+    db: DbSession,
+    status: Literal["queued", "sent", "failed", "unknown"] | None = None,
+    operation_key: Annotated[str | None, Query(max_length=100)] = None,
+    interview_id: Annotated[str | None, Query(max_length=40)] = None,
+):
+    return messages_service.list_messages(
+        db, scope, status=status, operation_key=operation_key, interview_id=interview_id
+    )
+
+
+@router.get("/candidate-messages/{message_id}", response_model=CandidateMessageOut)
+def get_candidate_message(
+    message_id: Ref,
+    _: allowed("candidate_message.read"),
+    scope: CurrentScope,
+    db: DbSession,
+):
+    return messages_service.get_message(db, scope, message_id)
+
+
+@router.post("/candidate-messages/{message_id}/retry", response_model=CandidateMessageOut)
+def retry_candidate_message(
+    message_id: Ref,
+    body: CandidateMessageRetryIn,
+    actor: allowed("candidate_message.retry"),
+    scope: CurrentScope,
+    db: DbSession,
+    key: OptionalKey = None,
+):
+    """Retries a failed email (or an unknown one only when confirm_unknown_resend=true) without
+    repeating the scheduling operation."""
+    return idempotency.run(
+        db,
+        user_id=actor.id,
+        key=key,
+        endpoint="POST /evaluation/candidate-messages/{id}/retry",
+        payload={"message_id": message_id, "body": body.model_dump(mode="json")},
+        work=lambda: CandidateMessageOut(
+            **messages_service.retry_message(
+                db,
+                scope,
+                actor,
+                message_id,
+                confirm_unknown_resend=body.confirm_unknown_resend,
+            )
+        ),
     )

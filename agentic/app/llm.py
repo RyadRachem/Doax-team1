@@ -48,7 +48,8 @@ def verify_recorded(database=DATABASE, root=DIRECTORY):
         return
     with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         for name, version, digest in db.execute(
-                "SELECT DISTINCT prompt_name,prompt_version,prompt_hash FROM llm_call_log"):
+                "SELECT DISTINCT prompt_name,prompt_version,prompt_hash FROM llm_call_log "
+                "WHERE NOT (prompt_name='native_tool_chat' AND prompt_version=0)"):
             prompt = load_prompt(name, version, root=root)
             if digest != prompt.hash:
                 raise PromptError(f"Recorded hash differs for {prompt.filename}")

@@ -6,6 +6,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.api.assistant import chat_user
+from app.runtime.tracing import trace_request, take_step
+from app.guardrails import check_fields, Blocked
 from app.core.exceptions import NotFoundError
 from app.core.permissions import Role, UserContext, get_user_context, require_role
 from app.orchestration.engine import Engine, PlanStep, RunEvent, RunStatus
@@ -67,25 +69,31 @@ def orchestrator_user(user: UserContext = Depends(get_user_context)) -> UserCont
     return user
 
 
-@router.post("/orchestrations", response_model=OrchestrationOut)
+@router.post("/orchestrations", response_model=OrchestrationOut, dependencies=[Depends(trace_request)])
 def start_orchestration(body: OrchestrationIn, user: UserContext = Depends(orchestrator_user),
                         actions: ActionService = Depends(get_actions)):
     """The orchestrator's own entry point ("Organiser les entretiens"). Plans with the team of agents and returns
     the approval card. Nothing is created before the click on Confirm (POST /actions/{id}/confirm)."""
     # Each request is its own proposal: no information is carried over from an earlier one.
+    take_step(tool=True)
     outcome = actions.prepare(user, f"orch-{uuid.uuid4().hex[:12]}", "schedule_shortlist",
                               body.model_dump(exclude_none=True))
+    check_fields([outcome.message, outcome.options, outcome.card.model_dump(mode="json") if outcome.card else None])
     run_id = outcome.card.details_url.rsplit("/", 1)[1] if outcome.card and outcome.card.details_url else None
     return OrchestrationOut(status=outcome.status, message=outcome.message, options=outcome.options,
                             card=outcome.card, run_id=run_id)
 
 
-@router.post("/orchestrations/stream")
+@router.post("/orchestrations/stream", dependencies=[Depends(trace_request)])
 def start_orchestration_stream(body: OrchestrationIn, user: UserContext = Depends(orchestrator_user),
                                actions: ActionService = Depends(get_actions)):
     def generate():
         yield f"event: status\ndata: {json.dumps({'event_schema_version': '1.0', 'stage': 'planning'})}\n\n"
-        out = start_orchestration(body, user, actions)
+        try:
+            out = start_orchestration(body, user, actions)
+        except Blocked as exc:
+            yield f"event: error\ndata: {json.dumps({'event_schema_version':'1.0','error':exc.code})}\n\n"
+            return
         if out.card is not None:
             yield f"event: card\ndata: {json.dumps({'event_schema_version': '1.0', 'card': out.card.model_dump(mode='json')}, ensure_ascii=False)}\n\n"
         yield f"event: done\ndata: {json.dumps({'event_schema_version': '1.0', 'result': out.model_dump(mode='json')}, ensure_ascii=False)}\n\n"

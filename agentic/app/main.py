@@ -1,14 +1,18 @@
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
+from app.actions.stage7 import ZONE
 
 from fastapi import FastAPI
 
 from app.actions.registry import build_actions
 from app.agents.kit_agent import KitAgent
-from app.api import assistant, hr, manager, orchestration
+from app.api import assistant, hr, manager, orchestration, public_candidate
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.llm import get_agent_model
+from app.core.permissions import get_user_context
+from app.audit import Audit, install_runs
+from app.guardrails import RateLimit, install_errors
 from app.database.connection import init_db
 from app.manager.interview import AssistantLLM, GroqAssistantLLM, RequestAssistant
 from app.memory.conversations import ConversationStore
@@ -28,7 +32,7 @@ from app.tools.rag_client import MockRagClient, RagClient, open_hybrid_rag
 def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None,
                backend: BackendClient | None = None, chat_model_factory=None,
                kit_writer_factory: Callable[[], KitWriter] | None = None,
-               today: Callable[[], date] = date.today, rag: RagClient | None = None,
+               today: Callable[[], date] = lambda: datetime.now(ZONE).date(), rag: RagClient | None = None,
                auth_backend: RoleBackend | None = None) -> FastAPI:
     """`llm`, `chat_model_factory`, `kit_writer_factory`, `backend`, `rag` and `today` can be replaced: that is how
     tests run without a network and on fixed dates."""
@@ -66,10 +70,16 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
                                 kit_store=app.state.kit_store)
 
     register_exception_handlers(app)
+    install_errors(app)
+    app.state.audit = Audit(settings.sqlite_path)
+    app.state.actions.audit = app.state.audit
+    app.state.limiter = RateLimit()
+    install_runs(app, app.state.audit, get_user_context)
     app.include_router(manager.router)
     app.include_router(hr.router)
     app.include_router(assistant.router)
     app.include_router(orchestration.router)
+    app.include_router(public_candidate.router)
 
     @app.get("/health", tags=["Health"])
     def health():

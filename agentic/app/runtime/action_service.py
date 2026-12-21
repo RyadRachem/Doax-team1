@@ -9,6 +9,7 @@ from app.actions.base import ActionSpec
 from app.core.exceptions import AgentError, NotFoundError, PermissionDeniedError, StaleDataError
 from app.core.permissions import UserContext
 from app.runtime.pending import PendingActionStore
+from app.runtime.tracing import log_action
 from app.schemas.actions import ActionOutcome, ActionResultCard, ActionStatus, PendingActionCard
 from app.tools.backend_client import BackendClient
 
@@ -43,7 +44,10 @@ class PrepareOutcome:
             data["missing"] = self.missing
         if self.options:
             data["options"] = self.options
-        if self.card:
+        if self.card and self.card.preview_only:
+            data["note"] = ("Read-only preview. Confirmation is unavailable. No schedule was changed "
+                            "and no email was sent. Explain the card warnings.")
+        elif self.card:
             data["note"] = ("A confirmation card is shown to the user. Nothing has changed yet: tell them to "
                             "review it and click Confirm or Cancel. Do not say the action is done.")
         return data
@@ -56,6 +60,7 @@ class ActionService:
         self.backend = backend
         self.actions = actions
         self.ttl = ttl
+        self.audit = None
 
     def specs_for(self, user: UserContext) -> list[ActionSpec]:
         return [s for s in self.actions.values() if user.role in s.allowed_roles]
@@ -68,6 +73,8 @@ class ActionService:
             return PrepareOutcome("forbidden", "Cette action n'est pas disponible pour votre rôle.")
 
         existing = self.store.open_action(conversation_id, action_type)
+        if existing and (existing.owner_id,existing.owner_role)!=(user.user_id,user.role.value):
+            raise PermissionDeniedError("Action inaccessible.")
         params = dict(existing.params) if existing else {}
         params.update({k: v for k, v in raw.items() if v not in (None, "")})
         params, error = spec.clean(params)
@@ -87,17 +94,21 @@ class ActionService:
 
         card = result.card.model_copy(update={
             "action_id": action.id,
-            "confirm_url": f"/actions/{action.id}/confirm",
+            "confirm_url": "" if result.card.preview_only else f"/actions/{action.id}/confirm",
             "cancel_url": f"/actions/{action.id}/cancel",
         })
         action = self.store.make_ready(action, result.preview, card, self.ttl)
         spec.on_ready(action, user)
+        if self.audit:
+            log_action(self.audit,user,action,"prepare")
         return PrepareOutcome("ready", result.message, card=action.card)
 
     # ---- confirm / cancel (called by the user's click only) ----
 
     def confirm(self, user: UserContext, action_id: str) -> ActionOutcome:
         action = self.store.get(action_id, user.user_id)
+        if action.owner_role != user.role.value:
+            raise PermissionDeniedError("Role changed.")
         spec = self.actions.get(action.action_type)
         if spec is None:
             raise NotFoundError("Action inconnue.")
@@ -120,11 +131,17 @@ class ActionService:
             self.store.finish(action, ActionStatus.failed, error=type(exc).__name__)
         else:
             self.store.finish(action, ActionStatus.executed, result={**result, "card": card.model_dump(mode="json")})
-        return self._outcome(self.store.get(action_id, user.user_id))
+        finished = self.store.get(action_id, user.user_id)
+        if self.audit:
+            log_action(self.audit,user,finished,"confirm")
+        return self._outcome(finished)
 
     def cancel(self, user: UserContext, action_id: str) -> ActionOutcome:
         action = self.store.get(action_id, user.user_id)
-        self.store.cancel(action)
+        if action.owner_role != user.role.value:
+            raise PermissionDeniedError("Role changed.")
+        if self.store.cancel(action) and self.audit:
+            log_action(self.audit,user,self.store.get(action_id,user.user_id),"cancel")
         return self._outcome(self.store.get(action_id, user.user_id))
 
     def _outcome(self, action) -> ActionOutcome:

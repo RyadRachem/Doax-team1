@@ -1,6 +1,8 @@
 import json
 
 from fastapi import APIRouter, Depends, Request
+from app.runtime.tracing import trace_request
+from app.guardrails import Blocked
 from fastapi.responses import StreamingResponse
 
 from app.core.permissions import UserContext, get_user_context, require_role
@@ -27,7 +29,7 @@ def chat_user(user: UserContext = Depends(get_user_context)) -> UserContext:
     return user
 
 
-@router.post("/assistant/conversations", response_model=ChatTurn)
+@router.post("/assistant/conversations", response_model=ChatTurn, dependencies=[Depends(trace_request)])
 def start(body: StartChatIn, user: UserContext = Depends(chat_user), agent: ChatAgent = Depends(get_agent)):
     return agent.start(user, body.message)
 
@@ -45,7 +47,7 @@ def get_conversation(conversation_id: str, user: UserContext = Depends(chat_user
     return agent.get(user, conversation_id)
 
 
-@router.post("/assistant/conversations/{conversation_id}/messages", response_model=ChatTurn)
+@router.post("/assistant/conversations/{conversation_id}/messages", response_model=ChatTurn, dependencies=[Depends(trace_request)])
 def send(conversation_id: str, body: ChatIn, user: UserContext = Depends(chat_user),
          agent: ChatAgent = Depends(get_agent)):
     return agent.handle(user, conversation_id, body.message)
@@ -56,12 +58,16 @@ def _sse_line(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
 
-@router.post("/assistant/conversations/{conversation_id}/messages/stream")
+@router.post("/assistant/conversations/{conversation_id}/messages/stream", dependencies=[Depends(trace_request)])
 def send_stream(conversation_id: str, body: ChatIn, user: UserContext = Depends(chat_user),
                 agent: ChatAgent = Depends(get_agent)):
     def generate():
         yield _sse_line("status", {"stage": "processing", "conversation_id": conversation_id})
-        turn = agent.handle(user, conversation_id, body.message)
+        try:
+            turn = agent.handle(user, conversation_id, body.message)
+        except Blocked as exc:
+            yield _sse_line("error", {"error":exc.code})
+            return
         for card in turn.cards:
             yield _sse_line("card", {"card": card.model_dump(mode="json")})
         yield _sse_line("done", {"turn": turn.model_dump(mode="json")})

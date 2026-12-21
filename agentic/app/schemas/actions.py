@@ -53,6 +53,7 @@ class PendingActionCard(BaseModel):
     details_url: str | None = None
     status: ActionStatus
     expires_at: str | None = None
+    preview_only: bool = False
     confirm_url: str
     cancel_url: str
 

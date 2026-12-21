@@ -1,6 +1,7 @@
 """Candidate messaging action (Phase G): FR/EN templates, bulk preview, UI confirm before send."""
 
 from app.actions.base import ActionSpec, PrepareResult
+from app.actions.candidate_magic_link import links
 from app.core.permissions import Role, UserContext
 from app.schemas.actions import ActionResultCard, ActionStatus, CardRow, PendingAction, PendingActionCard
 from app.tools.backend_client import BackendClient
@@ -165,13 +166,26 @@ class DraftCandidateMessage(ActionSpec):
                 "new_slot": params.get("new_slot", ""),
                 "missing_items": params.get("missing_items", ""),
             }
+            body = body_tpl.format(**ctx)
+            magic_links = {}
+            if kind in {"interview_invitation", "schedule_change"}:
+                iid = str(item.get("interview_id") or params.get("interview_id") or "").strip()
+                if iid:
+                    magic_links = links(iid,cid)
+                    footer = (
+                        f"\n\n• Confirmer : {magic_links['confirm_url']}\n• Demander un autre créneau : {magic_links['reschedule_url']}"
+                        if lang == "fr"
+                        else f"\n\n• Confirm slot: {magic_links['confirm_url']}\n• Request another time: {magic_links['reschedule_url']}"
+                    )
+                    body += footer
             previews.append({
                 "candidate_id": cid,
                 "name": ctx["name"],
                 "language": lang,
                 "kind": kind,
                 "subject": subj_tpl.format(**ctx),
-                "body": body_tpl.format(**ctx),
+                "body": body,
+                **magic_links,
             })
 
         if not previews:

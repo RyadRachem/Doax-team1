@@ -395,10 +395,15 @@ class HttpBackendClient:
     def _request(self, user: UserContext, method: str, path: str, headers: dict | None = None,
                  **kwargs) -> dict | list:
         all_headers = {"Authorization": f"Bearer {user.token}"} if user.token else {}
+        if path.startswith("/api/"):
+            raise BackendUnavailableError("Legacy API unavailable on backend 25549ae.")
+        if not user.token:
+            raise PermissionDeniedError("Bearer token required.")
         all_headers.update(headers or {})
         try:
-            response = httpx.request(method, f"{self.base_url}{path}", headers=all_headers,
-                                     timeout=self.timeout, **kwargs)
+            with httpx.Client(trust_env=False, follow_redirects=False) as client:
+                response = client.request(method, f"{self.base_url}{path}", headers=all_headers,
+                                          timeout=self.timeout, **kwargs)
         except httpx.HTTPError as exc:
             raise BackendUnavailableError(f"Backend injoignable : {exc.__class__.__name__}") from exc
         if response.status_code == 403:

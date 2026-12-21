@@ -3,13 +3,16 @@
 from datetime import date, datetime, time
 
 from app.actions.base import ActionSpec, PrepareResult
+from app.actions.candidate_magic_link import draft
 from app.core.exceptions import StaleDataError
 from app.core.permissions import Role, UserContext
 from app.guardrails.access import find_assessors_by_name
 from app.scheduling.rescheduler import plan_withdrawal
 from app.schemas.actions import ActionResultCard, ActionStatus, CardRow, PendingAction, PendingActionCard
 from app.schemas.scheduling import ChangeKind, InterviewSnapshot, ReschedulePlan
-from app.tools.backend_client import BackendClient
+from app.tools.backend_client import BackendClient, HttpBackendClient
+from app.actions.stage7 import Stage7, ZONE, envelope
+from app.actions.schedule_delivery import notify_after_change
 
 _DAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 _KIND_LABELS = {
@@ -22,6 +25,8 @@ _KIND_LABELS = {
 def clean_time_window(params: dict) -> tuple[dict, str | None]:
     """date (AAAA-MM-JJ) + start_time / end_time (HH:MM, whole working day by default)."""
     params = dict(params)
+    if str(params.get("date","")).casefold() in {"today","aujourd'hui","aujourd’hui"}:
+        params["date"] = datetime.now(ZONE).date().isoformat()
     params.setdefault("start_time", "09:00")
     params.setdefault("end_time", "17:00")
     try:
@@ -46,7 +51,7 @@ def time_window(params: dict) -> tuple[datetime, datetime]:
 
 def fmt_slot(snapshot: InterviewSnapshot) -> str:
     s = snapshot.start
-    return f"{_DAYS[s.weekday()]} {s:%d/%m %H:%M} · {', '.join(snapshot.assessor_names)}"
+    return f"{_DAYS[s.weekday()]} {s:%Y-%m-%d %H:%M} · {', '.join(snapshot.assessor_names)}"
 
 
 class RescheduleAfterWithdrawal(ActionSpec):
@@ -83,6 +88,8 @@ class RescheduleAfterWithdrawal(ActionSpec):
         return matches, plan
 
     def prepare(self, params: dict, user: UserContext, backend: BackendClient) -> PrepareResult:
+        if isinstance(backend,HttpBackendClient):
+            return Stage7(backend,user).withdrawal(params)
         matches, plan = self._plan(params, user, backend)
         if not matches:
             return PrepareResult("not_found", f"Aucun évaluateur ne s'appelle « {params['assessor']} ».")
@@ -92,23 +99,53 @@ class RescheduleAfterWithdrawal(ActionSpec):
         if not plan.changes:
             return PrepareResult(
                 "nothing_to_do", f"{plan.assessor_name} n'a aucun entretien dans ce créneau sur vos recrutements.")
-        return PrepareResult("ready", self._summary(plan), preview=plan.model_dump(mode="json"),
-                             card=self._card(plan))
+        card = self._card(plan)
+        messages = self._messages(plan,backend,user,False)
+        card.effects.extend(m["subject"]+"\n"+m["body"] for m in messages)
+        card.warnings.append("Démo · vérifier le lieu et les consignes de préparation avant envoi.")
+        return PrepareResult("ready", self._summary(plan), preview=plan.model_dump(mode="json"),card=card)
+
+    @staticmethod
+    def _messages(plan,backend,user,send):
+        interviews = {i.interview_id:i for i in backend.get_interviews(user)}
+        grouped, sections = {}, {}
+        for change in plan.changes:
+            kind = {"substitute":"replace","new_slot":"reschedule"}.get(change.kind.value,"ask")
+            message = draft(interviews[change.interview_id],kind,change.after.start if change.after else None,send=send,section=True)
+            key = change.application_id
+            if key in grouped and grouped[key]["language"] != message["language"]:
+                raise StaleDataError("Langues incohérentes pour le même destinataire.")
+            grouped.setdefault(key,message)
+            sections.setdefault(key,[]).append(message["body"])
+        for key,message in grouped.items():
+            message["body"] = envelope(message["name"],message["language"],sections[key])
+            if len(sections[key]) > 1:
+                # Each block contains its own interview-scoped links.
+                message.pop("confirm_url",None)
+                message.pop("reschedule_url",None)
+        return list(grouped.values())
 
     def execute(self, action: PendingAction, user: UserContext, backend: BackendClient
                 ) -> tuple[dict, ActionResultCard]:
+        if isinstance(backend,HttpBackendClient):
+            return Stage7(backend,user).confirm(action)
         proposed = ReschedulePlan.model_validate(action.preview)
         _, fresh = self._plan(action.params, user, backend)
         # Re-plan with fresh data: if anything moved meanwhile, the user must see the new proposal first.
         if fresh is None or fresh.signature() != proposed.signature():
             raise StaleDataError("Le planning a changé depuis la proposition.")
+        drafts = self._messages(fresh,backend,user,False)
+        if not action.card or action.card.effects[-len(drafts):] != [m["subject"]+"\n"+m["body"] for m in drafts]:
+            raise StaleDataError("Le contenu des messages a changé.")
+        messages = self._messages(fresh,backend,user,True)
         result = backend.apply_interview_changes(user, fresh.changes, fresh.reason, idempotency_key=action.id)
+        email_res, delivery, notice = notify_after_change(backend,user,messages,f"{action.id}:emails")
+        result = {**result, "delivery":delivery, "email":email_res}
         details = [f"{c.candidate_label} : {_KIND_LABELS[c.kind].lower()}" for c in fresh.changes]
         card = ActionResultCard(
             action_id=action.id, action_type=self.action_type, status=ActionStatus.executed,
             title="Entretiens reprogrammés",
-            message=f"{len(fresh.changes)} entretien(s) traité(s), {result.get('notifications_sent', 0)} "
-                    f"notification(s) envoyée(s).",
+            message=f"{len(fresh.changes)} entretien(s) traité(s). {notice}",
             details=details)
         return result, card
 
@@ -147,7 +184,7 @@ class RescheduleAfterWithdrawal(ActionSpec):
         return PendingActionCard(
             action_id="", action_type=self.action_type,
             title=f"Reprogrammer {len(plan.changes)} entretien(s) · désistement de {plan.assessor_name}",
-            summary=f"{_DAYS[plan.window_start.weekday()]} {plan.window_start:%d/%m %H:%M}–"
-                    f"{plan.window_end:%H:%M} · motif : {plan.reason}",
+            summary=f"{_DAYS[plan.window_start.weekday()]} {plan.window_start:%Y-%m-%d %H:%M}–"
+                    f"{plan.window_end:%H:%M} · Africa/Algiers · motif : {plan.reason}",
             rows=rows, effects=effects, warnings=warnings, status=ActionStatus.draft,
             confirm_url="", cancel_url="")

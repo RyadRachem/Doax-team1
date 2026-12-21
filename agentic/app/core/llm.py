@@ -107,18 +107,24 @@ def get_agent_model() -> BaseChatModel:
     settings = get_settings()
     if not settings.api_key:
         raise LLMUnavailableError("No API key: set LLM_API_KEY in agentic/.env.")
-    # max_retries makes the client back off and retry on rate limits (HTTP 429) and timeouts.
+    from app.core.metered import Metered
+    from app.limits import LIMITS
     common = dict(api_key=settings.api_key, model=settings.model_name, temperature=settings.llm_temperature,
-                  max_retries=settings.llm_max_retries, timeout=settings.llm_timeout_seconds)
+                  max_retries=0, timeout=settings.llm_timeout_seconds, max_tokens=LIMITS.max_output_tokens,
+                  disable_streaming=True, cache=False)
     if settings.llm_provider == "openai_compatible":
         if not settings.llm_base_url:
             raise LLMUnavailableError("LLM_BASE_URL is not set: add the provider's address to agentic/.env.")
         from langchain_openai import ChatOpenAI  # imported here so tests run without any provider
 
-        return ChatOpenAI(base_url=settings.llm_base_url, **common)
+        class MeteredOpenAI(Metered, ChatOpenAI):
+            pass
+        return MeteredOpenAI(base_url=settings.llm_base_url, **common)
     from langchain_groq import ChatGroq
 
-    return ChatGroq(**common)
+    class MeteredGroq(Metered, ChatGroq):
+        pass
+    return MeteredGroq(**common)
 
 
 _THINKING = re.compile(r"<think>.*?</think>", re.DOTALL)

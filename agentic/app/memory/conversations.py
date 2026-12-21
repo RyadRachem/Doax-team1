@@ -8,6 +8,7 @@ from app.database.connection import connect
 from app.schemas.conversation import ConversationState, ConversationSummary, Message
 
 KIND_REQUEST_ASSISTANT = "request_assistant"
+KIND_ASSISTANT = "assistant"
 
 
 def now() -> str:
@@ -18,22 +19,23 @@ class ConversationStore:
     def __init__(self, db_path: str):
         self.db_path = db_path
 
-    def create(self, owner_id: str, language: str) -> ConversationState:
+    def create(self, owner_id: str, language: str, kind: str = KIND_REQUEST_ASSISTANT) -> ConversationState:
         timestamp = now()
         state = ConversationState(id=f"conv_{uuid.uuid4().hex[:12]}", owner_id=owner_id, language=language,
                                   created_at=timestamp, updated_at=timestamp)
         with connect(self.db_path) as db:
             db.execute(
                 "INSERT INTO conversations (id, owner_id, kind, state, updated_at) VALUES (?, ?, ?, ?, ?)",
-                (state.id, owner_id, KIND_REQUEST_ASSISTANT, state.model_dump_json(), timestamp),
+                (state.id, owner_id, kind, state.model_dump_json(), timestamp),
             )
         return state
 
-    def get(self, conversation_id: str, owner_id: str) -> ConversationState:
+    def get(self, conversation_id: str, owner_id: str, kind: str = KIND_REQUEST_ASSISTANT) -> ConversationState:
         """Ownership is checked here, so no caller can forget it."""
         with connect(self.db_path) as db:
-            row = db.execute("SELECT owner_id, state FROM conversations WHERE id = ?", (conversation_id,)).fetchone()
-        if row is None or row["owner_id"] != owner_id:
+            row = db.execute("SELECT owner_id, kind, state FROM conversations WHERE id = ?",
+                             (conversation_id,)).fetchone()
+        if row is None or row["owner_id"] != owner_id or row["kind"] != kind:
             raise NotFoundError("Conversation introuvable.")  # same message: never reveal it exists
         return ConversationState.model_validate_json(row["state"])
 
@@ -63,10 +65,11 @@ class ConversationStore:
                                   "ORDER BY id", (conversation_id,)).fetchall()
         return [Message(role=r["role"], content=r["content"], created_at=r["created_at"]) for r in rows]
 
-    def list_for_owner(self, owner_id: str, include_archived: bool = False) -> list[ConversationSummary]:
+    def list_for_owner(self, owner_id: str, include_archived: bool = False,
+                       kind: str = KIND_REQUEST_ASSISTANT) -> list[ConversationSummary]:
         with connect(self.db_path) as db:
-            rows = db.execute("SELECT state FROM conversations WHERE owner_id = ? ORDER BY updated_at DESC",
-                              (owner_id,)).fetchall()
+            rows = db.execute("SELECT state FROM conversations WHERE owner_id = ? AND kind = ? "
+                              "ORDER BY updated_at DESC", (owner_id, kind)).fetchall()
         states = [ConversationState.model_validate_json(r["state"]) for r in rows]
         return [
             ConversationSummary(id=s.id, title=s.title, status=s.status, archived=s.archived, updated_at=s.updated_at)

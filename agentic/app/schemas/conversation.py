@@ -13,7 +13,7 @@ class ConversationStatus(str, Enum):
 
 
 class Message(BaseModel):
-    role: Literal["manager", "assistant"]
+    role: Literal["manager", "user", "assistant"]
     content: str
     created_at: str
 

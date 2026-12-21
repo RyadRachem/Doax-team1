@@ -1,0 +1,250 @@
+"""The chat assistant for recruiters, internal evaluators and assessors: a plain tool loop (no framework).
+
+    user message ─► model ─► wants a tool? ─yes─► run it (permissions in code) ─► result back to the model ─┐
+                       ▲                                                                                     │
+                       └─────────────────────────────────────────────────────────────────────────────────────┘
+                     no tool ─► final answer (+ confirmation cards prepared on the way)
+
+The model gets only the tools the user's role allows, and its "write" tools only *prepare* actions.
+"""
+
+import json
+import logging
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from pydantic import BaseModel, Field, ValidationError
+
+from app.core.exceptions import LLMUnavailableError
+from app.core.llm import clean_reply, get_chat_model
+from app.core.permissions import Role, UserContext
+from app.guardrails.access import find_assessors_by_name, visible_interviews
+from app.guardrails.injection import looks_like_injection, wrap_untrusted
+from app.manager.draft import normalize
+from app.memory.conversations import KIND_ASSISTANT, ConversationStore
+from app.runtime.action_service import ActionService
+from app.runtime.budget import AgentLimits, BudgetExceeded, RunBudget
+from app.runtime.prompts import build_system_prompt
+from app.schemas.actions import PendingActionCard
+from app.schemas.chat import ChatConversationOut, ChatTurn, Step
+from app.tools.backend_client import BackendClient
+
+logger = logging.getLogger(__name__)
+
+HISTORY_FOR_LLM = 10
+CHAT_ROLES = {Role.recruiter, Role.internal_evaluator, Role.assessor}
+GREETING = "Bonjour ! Que puis-je faire pour vous ?"
+_DAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
+_CLAIMS_CARD = re.compile(r"\b(carte|proposition|cliquez|bouton|card|proposal)\b", re.IGNORECASE)
+NUDGE = ("[Contrôle automatique] Aucune proposition n'a été préparée dans ce tour : aucune carte n'existe. "
+         "Si l'utilisateur demande une modification, appelle maintenant l'outil prepare_… avec les informations "
+         "connues. Sinon, réponds sans parler de carte ni de proposition.")
+
+
+# ---- tool arguments (what the model may send) ----
+
+class FindInterviewsArgs(BaseModel):
+    assessor: str | None = Field(None, description="Prénom de l'évaluateur, ex. Mehdi")
+    date: str | None = Field(None, description="Jour au format AAAA-MM-JJ")
+    candidate: str | None = Field(None, description="Nom ou libellé du candidat")
+
+
+class ListAssessorsArgs(BaseModel):
+    skill: str | None = Field(None, description="Compétence à évaluer, ex. Architecture")
+
+
+class PrepareRescheduleArgs(BaseModel):
+    assessor: str | None = Field(None, description="Prénom de l'évaluateur qui se désiste")
+    date: str | None = Field(None, description="Jour du désistement, AAAA-MM-JJ")
+    start_time: str | None = Field(None, description="Début de l'indisponibilité HH:MM (09:00 par défaut)")
+    end_time: str | None = Field(None, description="Fin de l'indisponibilité HH:MM (17:00 par défaut)")
+    reason: str | None = Field(None, description="Motif du désistement, tel que dit par l'utilisateur")
+
+
+PREPARE_ARGS: dict[str, type[BaseModel]] = {"reschedule_after_withdrawal": PrepareRescheduleArgs}
+PREPARE_HELP = {
+    "reschedule_after_withdrawal": (
+        "Prépare (sans rien modifier) la reprogrammation des entretiens d'un évaluateur qui se désiste : "
+        "remplaçant qualifié au même créneau, sinon créneau proche, sinon demande au candidat. "
+        "Affiche une carte de confirmation. Peut être appelé avec des informations partielles."),
+}
+
+
+@dataclass
+class Tool:
+    name: str
+    description: str
+    args_model: type[BaseModel]
+    run: Callable[[UserContext, str, BaseModel], tuple[dict, PendingActionCard | None, str]]
+
+    def schema(self) -> dict:
+        return {"type": "function", "function": {
+            "name": self.name, "description": self.description,
+            "parameters": self.args_model.model_json_schema()}}
+
+
+class ChatAgent:
+    def __init__(self, conversations: ConversationStore, actions: ActionService, backend: BackendClient,
+                 model_factory=get_chat_model, limits: AgentLimits = AgentLimits(),
+                 today: Callable[[], date] = date.today):
+        self.conversations = conversations
+        self.actions = actions
+        self.backend = backend
+        self.model_factory = model_factory
+        self.limits = limits
+        self.today = today
+
+    # ---- tools ----
+
+    def tools_for(self, user: UserContext) -> list[Tool]:
+        tools = [Tool("find_interviews", "Liste les entretiens que l'utilisateur a le droit de voir, filtrés par "
+                                         "évaluateur, jour ou candidat.", FindInterviewsArgs, self._find_interviews)]
+        if user.role in (Role.recruiter, Role.internal_evaluator):
+            tools.append(Tool("list_assessors", "Liste les évaluateurs et leurs compétences.", ListAssessorsArgs,
+                              self._list_assessors))
+        for spec in self.actions.specs_for(user):  # only the actions this role may prepare
+            tools.append(Tool(f"prepare_{spec.action_type}", PREPARE_HELP[spec.action_type],
+                              PREPARE_ARGS[spec.action_type], self._make_prepare(spec.action_type)))
+        return tools
+
+    def _find_interviews(self, user: UserContext, conversation_id: str, args: FindInterviewsArgs):
+        names = {a.assessor_id: a.name for a in self.backend.get_assessors(user)}
+        items = visible_interviews(user, self.backend)
+        if args.assessor:
+            ids = {a.assessor_id for a in find_assessors_by_name(args.assessor, self.backend, user)}
+            items = [i for i in items if any(s.assessor_id in ids for s in i.assessors)]
+        if args.date:
+            items = [i for i in items if i.start.date().isoformat() == args.date]
+        if args.candidate:
+            items = [i for i in items if normalize(args.candidate) in normalize(i.candidate_label)]
+        items = sorted(items, key=lambda i: i.start)[:20]
+        out = [{"interview_id": i.interview_id, "candidate": i.candidate_label,
+                "when": f"{_DAYS[i.start.weekday()]} {i.start:%d/%m %H:%M}-{i.end:%H:%M}",
+                "assessors": [f"{names.get(s.assessor_id, s.assessor_id)} ({', '.join(s.criteria)})"
+                              for s in i.assessors],
+                "status": i.status, "candidate_confirmed": i.candidate_confirmed} for i in items]
+        return {"interviews": out, "count": len(out)}, None, f"{len(out)} entretien(s) trouvé(s)"
+
+    def _list_assessors(self, user: UserContext, conversation_id: str, args: ListAssessorsArgs):
+        assessors = self.backend.get_assessors(user)
+        if args.skill:
+            assessors = [a for a in assessors if normalize(args.skill) in {normalize(s) for s in a.skills}]
+        out = [{"name": a.name, "skills": a.skills} for a in assessors]
+        return {"assessors": out}, None, f"{len(out)} évaluateur(s)"
+
+    def _make_prepare(self, action_type: str):
+        def run(user: UserContext, conversation_id: str, args: BaseModel):
+            outcome = self.actions.prepare(user, conversation_id, action_type, args.model_dump())
+            summary = {"ready": "proposition prête à confirmer", "missing": "information manquante"}.get(
+                outcome.status, outcome.status)
+            return outcome.for_model(), outcome.card, summary
+        return run
+
+    # ---- conversation ----
+
+    def start(self, user: UserContext, message: str | None) -> ChatTurn:
+        state = self.conversations.create(user.user_id, "fr", kind=KIND_ASSISTANT)
+        if message:
+            return self.handle(user, state.id, message)
+        self.conversations.add_message(state.id, "assistant", GREETING)
+        return ChatTurn(conversation_id=state.id, assistant_message=GREETING)
+
+    def get(self, user: UserContext, conversation_id: str) -> ChatConversationOut:
+        state = self.conversations.get(conversation_id, user.user_id, kind=KIND_ASSISTANT)
+        cards = [a.card for a in self.actions.store.list_open(conversation_id) if a.card]
+        return ChatConversationOut(conversation_id=state.id, title=state.title,
+                                   messages=self.conversations.messages(conversation_id), open_cards=cards)
+
+    def handle(self, user: UserContext, conversation_id: str, text: str) -> ChatTurn:
+        state = self.conversations.get(conversation_id, user.user_id, kind=KIND_ASSISTANT)
+        if looks_like_injection(text):
+            logger.warning("user %s sent text that looks like a prompt injection", user.user_id)
+        history = self.conversations.messages(conversation_id, limit=HISTORY_FOR_LLM)
+        self.conversations.add_message(conversation_id, "user", text)
+
+        turn = self._run(user, conversation_id, history, text)
+
+        self.conversations.add_message(conversation_id, "assistant", turn.assistant_message)
+        if state.title == "Nouvelle demande":
+            state.title = text[:60]
+        self.conversations.save(state)
+        return turn
+
+    def _run(self, user: UserContext, conversation_id: str, history, text: str) -> ChatTurn:
+        tools = {t.name: t for t in self.tools_for(user)}
+        open_actions = [{"action_type": a.action_type, "status": a.status.value, "params": a.params,
+                         "missing": a.missing} for a in self.actions.store.list_open(conversation_id)]
+        messages = [SystemMessage(build_system_prompt(user.role.value, self.today(), open_actions))]
+        messages += [HumanMessage(m.content) if m.role != "assistant" else AIMessage(m.content) for m in history]
+        messages.append(HumanMessage(text))
+
+        model = self.model_factory()
+        if tools:
+            model = model.bind_tools([t.schema() for t in tools.values()])
+
+        budget, cards, steps = RunBudget(self.limits), [], []
+        can_prepare = any(name.startswith("prepare_") for name in tools)
+        card_waiting = any(a["status"] == "awaiting_confirmation" for a in open_actions)
+        nudged = False
+        try:
+            while True:
+                budget.check()
+                reply = self._invoke(model, messages)
+                budget.add_usage(reply)
+                messages.append(reply)
+                if not reply.tool_calls:
+                    answer = clean_reply(str(reply.content))
+                    if not nudged and can_prepare and not cards and not card_waiting and _CLAIMS_CARD.search(answer):
+                        # the model talks about a proposal that does not exist: correct it once
+                        nudged = True
+                        messages.append(HumanMessage(NUDGE))
+                        continue
+                    break
+                for call in reply.tool_calls:
+                    budget.count_tool_call(call["name"], call.get("args") or {})
+                    output, card, summary = self._run_tool(user, conversation_id, tools, call)
+                    steps.append(Step(tool=call["name"], status=output.get("status", "ok"), summary=summary))
+                    if card:
+                        cards = [c for c in cards if c.action_type != card.action_type] + [card]
+                    messages.append(ToolMessage(
+                        content=wrap_untrusted(call["name"], json.dumps(output, ensure_ascii=False, default=str)),
+                        tool_call_id=call["id"]))
+            stopped = None
+        except BudgetExceeded as exc:
+            stopped = exc.reason
+            answer = f"Je me suis arrêté avant la fin ({exc.reason})."
+            answer += (" La proposition ci-dessous reste valable." if cards
+                       else " Pouvez-vous préciser votre demande ?")
+        if not answer:
+            answer = ("Voici ma proposition : vérifiez-la puis cliquez sur « Confirmer »." if cards
+                      else "Je n'ai pas compris. Pouvez-vous reformuler ?")
+        return ChatTurn(conversation_id=conversation_id, assistant_message=answer, cards=cards, steps=steps,
+                        stopped_reason=stopped)
+
+    def _run_tool(self, user: UserContext, conversation_id: str, tools: dict[str, Tool], call: dict):
+        tool = tools.get(call["name"])
+        if tool is None:  # a tool this role does not have (or that does not exist): refused in code
+            return {"status": "forbidden", "message": "Outil non disponible pour ce rôle."}, None, "refusé"
+        try:
+            args = tool.args_model.model_validate(call.get("args") or {})
+        except ValidationError as exc:
+            return {"status": "invalid", "message": str(exc)[:300]}, None, "arguments invalides"
+        try:
+            return tool.run(user, conversation_id, args)
+        except Exception as exc:  # a failing tool must not crash the conversation
+            logger.exception("tool %s failed", tool.name)
+            return {"status": "error", "message": f"L'opération a échoué ({type(exc).__name__})."}, None, "échec"
+
+    @staticmethod
+    def _invoke(model, messages):
+        try:
+            return model.invoke(messages)
+        except LLMUnavailableError:
+            raise
+        except Exception as exc:
+            logger.warning("LLM call failed: %s: %s", type(exc).__name__, str(exc)[:300])
+            raise LLMUnavailableError(
+                "L'assistant est momentanément indisponible. Réessayez dans un instant.") from exc

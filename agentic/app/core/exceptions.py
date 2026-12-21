@@ -28,6 +28,13 @@ class InvalidStateError(AgentError):
     code = "invalid_state"
 
 
+class StaleDataError(AgentError):
+    """The data changed since the proposal was made: it must be prepared again."""
+
+    status_code = 409
+    code = "stale_data"
+
+
 class LLMUnavailableError(AgentError):
     status_code = 503
     code = "llm_unavailable"

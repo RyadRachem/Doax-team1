@@ -24,6 +24,37 @@ CREATE TABLE IF NOT EXISTS messages (
 );
 CREATE INDEX IF NOT EXISTS idx_messages_conversation ON messages (conversation_id, id);
 
+-- Actions the assistant prepared and that wait for the user's click (or were confirmed, cancelled...).
+CREATE TABLE IF NOT EXISTS pending_actions (
+    id               TEXT PRIMARY KEY,
+    conversation_id  TEXT NOT NULL,
+    owner_id         TEXT NOT NULL,
+    action_type      TEXT NOT NULL,
+    status           TEXT NOT NULL,
+    payload          TEXT NOT NULL,
+    expires_at       TEXT,
+    updated_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_pending_conversation ON pending_actions (conversation_id, action_type, status);
+
+-- Stand-ins for the backend until its scheduling and notification APIs exist.
+CREATE TABLE IF NOT EXISTS mock_interviews (
+    interview_id  TEXT PRIMARY KEY,
+    payload       TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mock_notifications (
+    id               INTEGER PRIMARY KEY AUTOINCREMENT,
+    idempotency_key  TEXT NOT NULL,
+    recipient        TEXT NOT NULL,
+    kind             TEXT NOT NULL,
+    payload          TEXT NOT NULL,
+    created_at       TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS mock_idempotency (
+    key     TEXT PRIMARY KEY,
+    result  TEXT NOT NULL
+);
+
 -- Stand-in for the backend until its hiring-request API exists.
 CREATE TABLE IF NOT EXISTS mock_hiring_requests (
     request_id  TEXT PRIMARY KEY,

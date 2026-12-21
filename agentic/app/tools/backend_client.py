@@ -5,30 +5,56 @@ Endpoint paths in HttpBackendClient are our proposal (see docs/agentic-contracts
 
 import json
 import uuid
+from datetime import date
 from typing import Protocol
 
 import httpx
 
-from app.core.exceptions import BackendUnavailableError, NotFoundError, PermissionDeniedError
+from app.core.exceptions import BackendUnavailableError, NotFoundError, PermissionDeniedError, StaleDataError
 from app.core.permissions import Role, UserContext
 from app.database.connection import connect
+from app.scheduling.conflicts import find_conflicts
 from app.schemas.recruitment import SubmittedRequest
+from app.schemas.scheduling import (
+    Assessor,
+    CandidatePreference,
+    ChangeKind,
+    Interview,
+    RescheduleChange,
+    Unavailability,
+)
 from app.tools import mock_data
 
 
 class BackendClient(Protocol):
+    # hiring requests
     def get_existing_requests(self, user: UserContext) -> list[dict]: ...
     def get_recruitments(self, user: UserContext) -> list[dict]: ...
     def submit_hiring_request(self, user: UserContext, request: SubmittedRequest) -> str: ...
     def get_hiring_request(self, user: UserContext, request_id: str) -> SubmittedRequest: ...
     def list_hiring_requests(self, user: UserContext) -> list[SubmittedRequest]: ...
+    # scheduling
+    def get_assignments(self, user: UserContext) -> set[str]: ...
+    def get_assessors(self, user: UserContext) -> list[Assessor]: ...
+    def get_interviews(self, user: UserContext) -> list[Interview]: ...
+    def get_unavailability(self, user: UserContext) -> list[Unavailability]: ...
+    def get_candidate_preferences(self, user: UserContext) -> dict[str, CandidatePreference]: ...
+    def apply_interview_changes(self, user: UserContext, changes: list[RescheduleChange], reason: str,
+                                idempotency_key: str) -> dict: ...
 
 
 class MockBackendClient:
-    """Fake backend: reads mock_data, stores submitted requests in the local SQLite file."""
+    """Fake backend: reads mock_data and keeps what changes (requests, interviews, notifications) in SQLite."""
 
-    def __init__(self, db_path: str):
+    def __init__(self, db_path: str, today: date | None = None):
         self.db_path = db_path
+        self.monday = mock_data.next_monday(today)
+        with connect(self.db_path) as db:
+            if db.execute("SELECT COUNT(*) FROM mock_interviews").fetchone()[0] == 0:
+                db.executemany("INSERT INTO mock_interviews (interview_id, payload) VALUES (?, ?)",
+                               [(i["interview_id"], json.dumps(i)) for i in mock_data.build_interviews(self.monday)])
+
+    # ---- hiring requests ----
 
     def get_existing_requests(self, user: UserContext) -> list[dict]:
         return [dict(r) for r in mock_data.HIRING_REQUESTS]
@@ -68,6 +94,92 @@ class MockBackendClient:
             rows = db.execute(query + " ORDER BY created_at DESC", params).fetchall()
         return [SubmittedRequest.model_validate(json.loads(r["payload"])) for r in rows]
 
+    # ---- scheduling: reads ----
+
+    def get_assignments(self, user: UserContext) -> set[str]:
+        return set(mock_data.ASSIGNMENTS.get(user.user_id, set()))
+
+    def get_assessors(self, user: UserContext) -> list[Assessor]:
+        return [Assessor.model_validate(a) for a in mock_data.ASSESSORS]
+
+    def get_interviews(self, user: UserContext) -> list[Interview]:
+        """All interviews: they are needed to know who is busy. What the user may SEE is filtered by guardrails."""
+        with connect(self.db_path) as db:
+            rows = db.execute("SELECT payload FROM mock_interviews ORDER BY interview_id").fetchall()
+        return [Interview.model_validate(json.loads(r["payload"])) for r in rows]
+
+    def get_unavailability(self, user: UserContext) -> list[Unavailability]:
+        return [Unavailability.model_validate(u) for u in mock_data.build_unavailability(self.monday)]
+
+    def get_candidate_preferences(self, user: UserContext) -> dict[str, CandidatePreference]:
+        prefs = [CandidatePreference.model_validate(p) for p in mock_data.CANDIDATE_PREFERENCES]
+        return {p.application_id: p for p in prefs}
+
+    # ---- scheduling: write ----
+
+    def apply_interview_changes(self, user: UserContext, changes: list[RescheduleChange], reason: str,
+                                idempotency_key: str) -> dict:
+        """All or nothing. Refuses if an interview changed since the plan (version), or if the result double-books."""
+        with connect(self.db_path) as db:
+            done = db.execute("SELECT result FROM mock_idempotency WHERE key = ?", (idempotency_key,)).fetchone()
+            if done:
+                return json.loads(done["result"])
+
+            rows = db.execute("SELECT payload FROM mock_interviews").fetchall()
+            interviews = {i.interview_id: i for i in
+                          (Interview.model_validate(json.loads(r["payload"])) for r in rows)}
+
+            notifications = []
+            for change in changes:
+                interview = interviews.get(change.interview_id)
+                if interview is None or interview.version != change.expected_version:
+                    raise StaleDataError(f"L'entretien {change.interview_id} a été modifié entre-temps.")
+                if change.kind == ChangeKind.substitute:
+                    for seat in interview.assessors:
+                        if seat.assessor_id == change.withdrawn_assessor_id:
+                            seat.assessor_id = change.substitute_assessor_id
+                    notifications.append((change.substitute_assessor_id, "assessor_assigned",
+                                          {"interview_id": interview.interview_id}))
+                    notifications.append((interview.application_id, "candidate_assessor_changed",
+                                          {"interview_id": interview.interview_id}))
+                elif change.kind == ChangeKind.new_slot:
+                    interview.start, interview.end = change.after.start, change.after.end
+                    interview.status = "proposed"
+                    interview.candidate_confirmed = False  # the candidate must confirm the new time
+                    notifications.append((interview.application_id, "candidate_new_slot",
+                                          {"interview_id": interview.interview_id,
+                                           "old_start": change.before.start.isoformat(),
+                                           "new_start": interview.start.isoformat()}))
+                else:
+                    interview.status = "needs_rescheduling"
+                    notifications.append((interview.application_id, "candidate_slot_request",
+                                          {"interview_id": interview.interview_id}))
+                interview.version += 1
+
+            problems = find_conflicts(list(interviews.values()))
+            if problems:
+                raise StaleDataError("Le planning n'est plus valide : " + " ".join(problems))
+
+            for change in changes:
+                i = interviews[change.interview_id]
+                db.execute("UPDATE mock_interviews SET payload = ? WHERE interview_id = ?",
+                           (i.model_dump_json(), i.interview_id))
+            for recipient, kind, payload in notifications:
+                db.execute("INSERT INTO mock_notifications (idempotency_key, recipient, kind, payload) "
+                           "VALUES (?, ?, ?, ?)", (idempotency_key, recipient, kind, json.dumps(payload)))
+            result = {"updated_interviews": [c.interview_id for c in changes],
+                      "notifications_sent": len(notifications)}
+            db.execute("INSERT INTO mock_idempotency (key, result) VALUES (?, ?)",
+                       (idempotency_key, json.dumps(result)))
+            return result
+
+    def list_notifications(self) -> list[dict]:
+        """Mock only: what would have been sent."""
+        with connect(self.db_path) as db:
+            rows = db.execute("SELECT recipient, kind, payload, idempotency_key FROM mock_notifications "
+                              "ORDER BY id").fetchall()
+        return [dict(r) for r in rows]
+
 
 class HttpBackendClient:
     """Real backend over HTTP, with the user's own token so the backend enforces permissions."""
@@ -76,10 +188,12 @@ class HttpBackendClient:
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout
 
-    def _request(self, user: UserContext, method: str, path: str, **kwargs) -> dict | list:
-        headers = {"Authorization": f"Bearer {user.token}"} if user.token else {}
+    def _request(self, user: UserContext, method: str, path: str, headers: dict | None = None,
+                 **kwargs) -> dict | list:
+        all_headers = {"Authorization": f"Bearer {user.token}"} if user.token else {}
+        all_headers.update(headers or {})
         try:
-            response = httpx.request(method, f"{self.base_url}{path}", headers=headers,
+            response = httpx.request(method, f"{self.base_url}{path}", headers=all_headers,
                                      timeout=self.timeout, **kwargs)
         except httpx.HTTPError as exc:
             raise BackendUnavailableError(f"Backend injoignable : {exc.__class__.__name__}") from exc
@@ -87,6 +201,8 @@ class HttpBackendClient:
             raise PermissionDeniedError("Accès refusé par le backend.")
         if response.status_code == 404:
             raise NotFoundError("Ressource introuvable.")
+        if response.status_code == 409:
+            raise StaleDataError("Les données ont changé entre-temps.")
         if response.status_code >= 400:
             raise BackendUnavailableError(f"Erreur backend ({response.status_code}).")
         return response.json()
@@ -106,3 +222,26 @@ class HttpBackendClient:
 
     def list_hiring_requests(self, user: UserContext) -> list[SubmittedRequest]:
         return [SubmittedRequest.model_validate(r) for r in self._request(user, "GET", "/api/hiring-requests")]
+
+    def get_assignments(self, user: UserContext) -> set[str]:
+        return set(self._request(user, "GET", "/api/me/assignments"))
+
+    def get_assessors(self, user: UserContext) -> list[Assessor]:
+        return [Assessor.model_validate(a) for a in self._request(user, "GET", "/api/assessors")]
+
+    def get_interviews(self, user: UserContext) -> list[Interview]:
+        return [Interview.model_validate(i) for i in self._request(user, "GET", "/api/interviews")]
+
+    def get_unavailability(self, user: UserContext) -> list[Unavailability]:
+        return [Unavailability.model_validate(u) for u in self._request(user, "GET", "/api/availability/blocked")]
+
+    def get_candidate_preferences(self, user: UserContext) -> dict[str, CandidatePreference]:
+        prefs = [CandidatePreference.model_validate(p) for p in
+                 self._request(user, "GET", "/api/candidate-preferences")]
+        return {p.application_id: p for p in prefs}
+
+    def apply_interview_changes(self, user: UserContext, changes: list[RescheduleChange], reason: str,
+                                idempotency_key: str) -> dict:
+        return self._request(user, "POST", "/api/interviews/reschedule",
+                             headers={"Idempotency-Key": idempotency_key},
+                             json={"reason": reason, "changes": [c.model_dump(mode="json") for c in changes]})

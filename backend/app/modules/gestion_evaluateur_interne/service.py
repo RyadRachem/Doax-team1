@@ -60,7 +60,11 @@ from app.modules.gestion_evaluateur_interne.schemas import (
 from app.services import audit, language, links, scheduling, templates_en, templates_fr
 from app.services.email import deliver_after_commit
 from app.services.hooks import discard_after_commit
-from app.services.workflow.engine import move_interview, withdraw_interview_assignment
+from app.services.workflow.engine import (
+    move_interview,
+    sync_reminders,
+    withdraw_interview_assignment,
+)
 
 QUEUE_LIMIT = 50
 
@@ -663,6 +667,7 @@ def plan_interview(
         },
     )
     db.flush()
+    sync_reminders(db, iv)
     send_invitation(db, iv)
     db.refresh(iv)
     return describe(db, [iv])[0]
@@ -749,6 +754,8 @@ def update_interview(db: Session, scope: Scope, actor: User, public_id: str, dat
     iv.version += 1
     if before != {"type": iv.type, "location": iv.location}:
         links.bump(iv)  # the details in earlier e-mails are outdated
+        db.flush()
+        sync_reminders(db, iv)  # the reminder must show the new details
     db.flush()
     audit.record(
         db,

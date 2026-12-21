@@ -5,8 +5,10 @@ Each row: (entity, from_status, action, allowed_roles, guard) -> to_status [, st
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, forbidden
@@ -16,6 +18,7 @@ from app.models import (
     Evaluation,
     Interview,
     InterviewAssignment,
+    InterviewReminder,
     Role,
     StatusHistory,
     User,
@@ -292,9 +295,10 @@ def move_interview(
         action="interview_status_changed",
         entity_type="interview",
         entity_id=iv.public_id,
-        before={"status": old},
-        after={"status": to, "reason": reason},
+        before={"status": old, "version": iv.version - 1},
+        after={"status": to, "reason": reason, "version": iv.version},
     )
+    sync_reminders(db, iv)
 
 
 def mark_application_evaluated(db: Session, app: Application, actor_id: int | None) -> None:
@@ -370,3 +374,67 @@ def resolve_reschedule_request(req, resolution: str, note: str | None, actor_id:
     req.resolution_note = note
     req.resolved_by = actor_id
     req.resolved_at = at
+
+
+# ---- candidate reminders (follow the interview: status, slot and link version) ----
+
+REMINDER_OFFSET = timedelta(hours=24)
+REMINDED_STATUSES = ("invited", "confirmed")
+
+
+def sync_reminders(db: Session, iv: Interview, now=None) -> None:
+    """Cancels reminders of an older version of the interview (or of one no longer invited or
+    confirmed) and schedules the reminder of the current version 24 h before the start. An
+    interview starting in less than 24 h gets no separate reminder."""
+    now = now or utcnow()
+    live = list(
+        db.scalars(
+            select(InterviewReminder)
+            .where(
+                InterviewReminder.interview_id == iv.id,
+                InterviewReminder.status == "scheduled",
+            )
+            .with_for_update()
+        )
+    )
+    wanted = iv.status in REMINDED_STATUSES
+    keep = None
+    for r in live:
+        if wanted and r.interview_link_version == iv.link_version and keep is None:
+            keep = r
+            continue
+        r.status = "cancelled"
+        r.cancelled_at = now
+        r.cancel_reason = "interview_changed" if wanted else f"interview_{iv.status}"
+    db.flush()
+    due = iv.starts_at - REMINDER_OFFSET
+    if wanted and keep is None and due > now:
+        db.add(
+            InterviewReminder(
+                interview_id=iv.id,
+                kind="candidate_24h",
+                due_at=due,
+                interview_link_version=iv.link_version,
+                status="scheduled",
+            )
+        )
+        db.flush()
+
+
+def mark_reminder(r: InterviewReminder, status: str, at, reason: str | None = None) -> None:
+    """scheduled -> sending (claimed) -> sent / failed / unknown; or -> cancelled."""
+    allowed = {
+        ("scheduled", "sending"),
+        ("scheduled", "cancelled"),
+        ("sending", "sent"),
+        ("sending", "failed"),
+        ("sending", "unknown"),
+    }
+    if (r.status, status) not in allowed:
+        raise AppError(409, "invalid_status", "Reminder transition not allowed")
+    r.status = status
+    if status == "sent":
+        r.sent_at = at
+    if status == "cancelled":
+        r.cancelled_at = at
+        r.cancel_reason = reason

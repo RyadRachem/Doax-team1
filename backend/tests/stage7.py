@@ -182,3 +182,8 @@ def move_to_past(interview_id: str, hours_ago: float = 2) -> None:
 
 def token_from(mail_body: str) -> str:
     return re.search(r"/entretien/confirmer/(\S+)", mail_body).group(1)
+
+
+def replan_body(w: World, changes: list[dict], client=None) -> dict:
+    """Body of POST /evaluation/replanning/apply."""
+    return {"changes": changes}

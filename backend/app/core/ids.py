@@ -15,6 +15,7 @@ PREFIXES = {
     "unavailability": "una",
     "notification": "ntf",
     "reschedule_request": "rrq",
+    "reminder": "rem",
     "audit": "aud",
 }
 

@@ -299,3 +299,38 @@ class RescheduleRequest(Base):
     resolved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+REMINDER_STATUSES = ("scheduled", "sending", "sent", "failed", "unknown", "cancelled")
+
+
+class InterviewReminder(Base):
+    """Automatic candidate reminder (fixed template). One live reminder per interview and kind;
+    a reminder belongs to one interview version and dies when the interview changes."""
+
+    __tablename__ = "interview_reminders"
+    __table_args__ = (
+        CheckConstraint(f"status IN {_in(REMINDER_STATUSES)}", name="status"),
+        Index(
+            "uq_interview_reminders_live",
+            "interview_id",
+            "kind",
+            unique=True,
+            postgresql_where=text("status IN ('scheduled','sending')"),
+        ),
+        Index("ix_interview_reminders_status_due", "status", "due_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
+    public_id: Mapped[str] = mapped_column(
+        String(40), unique=True, default=lambda: new_public_id("rem")
+    )
+    interview_id: Mapped[int] = mapped_column(ForeignKey("interviews.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(30), default="candidate_24h")
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    interview_link_version: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(10), default="scheduled")
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancel_reason: Mapped[str | None] = mapped_column(String(60))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

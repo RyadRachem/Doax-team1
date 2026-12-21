@@ -14,6 +14,8 @@ from app.modules.gestion_evaluateur_interne.schemas import (
     InterviewOut,
     InterviewProposalIn,
 )
+from app.services import idempotency
+from app.services.idempotency import OptionalKey
 from app.services.permissions import require_permission
 from app.services.retry import retry_on_deadlock
 
@@ -61,6 +63,18 @@ def propose_interview(
     me: allowed("interview.propose"),
     scope: CurrentScope,
     db: DbSession,
+    key: OptionalKey = None,
 ):
     """Proposes an interview to its assessors (status proposed, answers pending)."""
-    return retry_on_deadlock(db, lambda: proposals.propose(db, scope, me, body))
+    return retry_on_deadlock(
+        db,
+        lambda: idempotency.run(
+            db,
+            user_id=me.id,
+            key=key,
+            endpoint="POST /evaluator/interviews",
+            payload=body.model_dump(mode="json"),
+            work=lambda: proposals.propose(db, scope, me, body),
+            status_code=201,
+        ),
+    )

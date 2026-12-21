@@ -22,7 +22,7 @@ from app.models.evaluation import (
     Unavailability,
     UserSkill,
 )
-from app.models.misc import Assignment, EmailLog, StatusHistory
+from app.models.misc import Assignment, EmailLog, IdempotencyKey, StatusHistory
 from app.models.posting import (
     DOCUMENT_TYPES,
     EvaluationGrid,
@@ -72,6 +72,7 @@ __all__ = [
     "AuditLog",
     "Base",
     "EmailLog",
+    "IdempotencyKey",
     "RecruitmentRequest",
     "RefreshToken",
     "RequestComment",

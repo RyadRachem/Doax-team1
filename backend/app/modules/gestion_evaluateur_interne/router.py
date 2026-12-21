@@ -32,6 +32,8 @@ from app.modules.gestion_evaluateur_interne.schemas import (
     SuggestionIn,
     SuggestionsOut,
 )
+from app.services import idempotency
+from app.services.idempotency import OptionalKey
 from app.services.permissions import require_permission
 
 
@@ -129,8 +131,17 @@ def plan_interview(
     actor: allowed("interview.plan"),
     scope: CurrentScope,
     db: DbSession,
+    key: OptionalKey = None,
 ):
-    return service.plan_interview(db, scope, actor, application_id, body)
+    return idempotency.run(
+        db,
+        user_id=actor.id,
+        key=key,
+        endpoint="POST /evaluation/applications/{id}/interviews",
+        payload={"application_id": application_id, "body": body.model_dump(mode="json")},
+        work=lambda: service.plan_interview(db, scope, actor, application_id, body),
+        status_code=201,
+    )
 
 
 # ---- interviews ----
@@ -176,8 +187,16 @@ def update_interview(
     actor: allowed("interview.modify"),
     scope: CurrentScope,
     db: DbSession,
+    key: OptionalKey = None,
 ):
-    return service.update_interview(db, scope, actor, interview_id, body)
+    return idempotency.run(
+        db,
+        user_id=actor.id,
+        key=key,
+        endpoint="PATCH /evaluation/interviews/{id}",
+        payload={"interview_id": interview_id, "body": body.model_dump(mode="json")},
+        work=lambda: service.update_interview(db, scope, actor, interview_id, body),
+    )
 
 
 @router.post("/interviews/{interview_id}/cancel", response_model=InterviewOut)
@@ -187,15 +206,34 @@ def cancel_interview(
     actor: allowed("interview.modify"),
     scope: CurrentScope,
     db: DbSession,
+    key: OptionalKey = None,
 ):
-    return service.cancel_interview(db, scope, actor, interview_id, body)
+    return idempotency.run(
+        db,
+        user_id=actor.id,
+        key=key,
+        endpoint="POST /evaluation/interviews/{id}/cancel",
+        payload={"interview_id": interview_id, "body": body.model_dump(mode="json")},
+        work=lambda: service.cancel_interview(db, scope, actor, interview_id, body),
+    )
 
 
 @router.post("/interviews/{interview_id}/remind", response_model=RemindOut)
 def remind(
-    interview_id: Ref, actor: allowed("evaluation.remind"), scope: CurrentScope, db: DbSession
+    interview_id: Ref,
+    actor: allowed("evaluation.remind"),
+    scope: CurrentScope,
+    db: DbSession,
+    key: OptionalKey = None,
 ):
-    return RemindOut(reminded=service.remind(db, scope, actor, interview_id))
+    return idempotency.run(
+        db,
+        user_id=actor.id,
+        key=key,
+        endpoint="POST /evaluation/interviews/{id}/remind",
+        payload={"interview_id": interview_id},
+        work=lambda: RemindOut(reminded=service.remind(db, scope, actor, interview_id)),
+    )
 
 
 # ---- replanning ----

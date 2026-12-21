@@ -17,3 +17,9 @@ build/
 .vscode/
 .idea/
 .DS_Store
+
+# Local data
+private/
+storage/
+.pytest_cache/
+.ruff_cache/

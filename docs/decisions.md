@@ -1,0 +1,14 @@
+# Decisions
+
+| # | Decision | Why |
+|---|---|---|
+| D1 | **PostgreSQL (Neon) instead of MySQL 8.** psycopg 3, deadlock code `40P01`, JSON column type, `SELECT ... FOR UPDATE` unchanged. | Team instruction, 2026-12-21. Docker/MySQL were not available either. |
+| D2 | Tests run on the direct (non-pooler) Neon endpoint in an isolated `doxa_test` schema, dropped and rebuilt per session, truncated per test. The test fixture refuses to run if the schema is not `doxa_test`. | Never touch dev data; pooler does not accept startup options. |
+| D3 | `DB_HOSTADDR` setting. | The dev machine's DNS could not resolve the Neon host; libpq connects to the given IP and keeps the hostname for TLS. Empty elsewhere. |
+| D4 | Middleware order: request id, access log, trusted hosts, CORS, security headers, **catch-all**, body limit, rate limit. | The first draft put the catch-all before CORS. Then a 500 would miss CORS and security headers, which the spec requires on 500. |
+| D5 | Rate limit store is in-process (sliding window). | No Redis in the stack; deterministic tests. With N workers the real limit is N times higher. |
+| D6 | Records that must survive a rolled-back request (failed-login audit, refresh-token reuse revocation, later the missing-list email log and `profile_conflict` audit) use `independent_session()`. | The request session rolls back on any error, including the 4xx that these records document. |
+| D7 | `get_db` is used with `scope="function"`. | Commit happens before the response is sent, so a failed commit becomes an error response, and tests read committed data. |
+| D8 | `must_change_password` gives 403 `password_change_required`. `change-password` returns a fresh token pair and needs at least 10 characters. | Not specified; minimal choices. |
+| D9 | Access tokens stay valid for their 15 minutes after logout or password change (only refresh tokens are revoked). Disabled users and role changes take effect at once. | Matches the spec; no access-token denylist. |
+| D10 | `docker-compose.yml` is written but unverified on this machine. | Docker not installed. |

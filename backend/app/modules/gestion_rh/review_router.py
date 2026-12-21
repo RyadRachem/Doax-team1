@@ -4,15 +4,15 @@ from fastapi import APIRouter, Depends
 
 from app.dependencies.auth import get_current_user
 from app.dependencies.db import DbSession
-from app.dependencies.roles import require_roles
 from app.dependencies.scope import CurrentScope
-from app.models import Role, User
+from app.models import User
 from app.modules.gestion_manager.router import to_out
 from app.modules.gestion_manager.schemas import RequestOut
 from app.modules.gestion_rh import review
 from app.modules.gestion_rh.schemas import ApproveIn, RejectIn, ReturnIn
+from app.services.permissions import require_permission
 
-Hr = Annotated[User, Depends(require_roles(Role.HR))]
+Hr = Annotated[User, Depends(require_permission("request.review"))]
 
 router = APIRouter(
     prefix="/requests", tags=["gestion_rh"], dependencies=[Depends(get_current_user)]

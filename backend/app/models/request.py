@@ -50,6 +50,10 @@ class RecruitmentRequest(TimestampMixin, Base):
             "status <> 'rejected' OR (rejection_code IS NOT NULL AND rejection_text IS NOT NULL)",
             name="rejection_reason",
         ),
+        CheckConstraint(
+            "closure_kind IS NULL OR closure_kind IN ('completed','cancelled')",
+            name="closure_kind",
+        ),
         Index("ix_recruitment_requests_manager_status", "manager_id", "status"),
         Index("ix_recruitment_requests_status_stage", "status", "stage"),
     )
@@ -71,6 +75,10 @@ class RecruitmentRequest(TimestampMixin, Base):
     rejection_code: Mapped[str | None] = mapped_column(String(40))
     rejection_text: Mapped[str | None] = mapped_column(Text)
     submissions: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # Set when the request is closed: completed (final decision) or cancelled (with a reason).
+    closure_kind: Mapped[str | None] = mapped_column(String(12))
+    closed_reason: Mapped[str | None] = mapped_column(Text)
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
     positions: Mapped[list["RequestPosition"]] = relationship(

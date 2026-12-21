@@ -18,14 +18,22 @@ from app.middleware.security_headers import SecurityHeadersMiddleware
 from app.modules.gestion_assesseurs.router import router as assessor_router
 from app.modules.gestion_auth.router import protected_router as auth_protected
 from app.modules.gestion_auth.router import public_router as auth_public
+from app.modules.gestion_candidatures.internal_router import router as internal_router
+from app.modules.gestion_candidatures.router import public_router as applications_public
+from app.modules.gestion_candidatures.router import router as applications_router
+from app.modules.gestion_decision.agent_router import router as agent_router
+from app.modules.gestion_decision.router import router as decision_router
 from app.modules.gestion_evaluateur_interne.proposals_router import router as evaluator_router
+from app.modules.gestion_evaluateur_interne.reminders_router import router as reminders_router
 from app.modules.gestion_evaluateur_interne.router import public_router as evaluation_public
 from app.modules.gestion_evaluateur_interne.router import router as evaluation_router
 from app.modules.gestion_manager.router import router as requests_router
+from app.modules.gestion_notifications.router import router as notifications_router
 from app.modules.gestion_recruteur.router import router as recruiter_router
 from app.modules.gestion_rh.assignments_router import router as assignments_router
 from app.modules.gestion_rh.review_router import router as review_router
 from app.modules.gestion_rh.router import router as users_router
+from app.modules.gestion_rh.supervision_router import router as supervision_router
 
 TAGS = [
     {"name": "gestion_auth", "description": "Login, tokens, password"},
@@ -36,7 +44,13 @@ TAGS = [
         "name": "gestion_evaluateur_interne",
         "description": "Internal evaluator: interviews (stage 7)",
     },
+    {
+        "name": "gestion_decision",
+        "description": "Stages 8-9: evaluations, comparison, synthesis, final decision, closing",
+    },
     {"name": "gestion_assesseurs", "description": "Assessor: my interviews, evaluations"},
+    {"name": "internal", "description": "Service-to-service (X-API-Key): CV import"},
+    {"name": "notifications", "description": "In-app notifications of the current user"},
     {"name": "system", "description": "Health"},
 ]
 
@@ -57,7 +71,14 @@ def build_middleware() -> list[Middleware]:
             CORSMiddleware,
             allow_origins=s.cors_origins_list,
             allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
-            allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-API-Key"],
+            allow_headers=[
+                "Authorization",
+                "Content-Type",
+                "X-Request-ID",
+                "X-API-Key",
+                "X-AI-Assisted",
+                "Idempotency-Key",
+            ],
             expose_headers=["X-Request-ID"],
         ),
         Middleware(SecurityHeadersMiddleware, hsts=s.app_env == "prod"),
@@ -102,6 +123,14 @@ def create_app() -> FastAPI:
     app.include_router(evaluation_public)
     app.include_router(evaluator_router)
     app.include_router(assessor_router)
+    app.include_router(applications_router)
+    app.include_router(applications_public)
+    app.include_router(internal_router)
+    app.include_router(decision_router)
+    app.include_router(agent_router)
+    app.include_router(reminders_router)
+    app.include_router(notifications_router)
+    app.include_router(supervision_router)
     return app
 
 

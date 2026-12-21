@@ -5,9 +5,8 @@ from fastapi import APIRouter, Depends, Query
 from app.dependencies.auth import get_current_user
 from app.dependencies.db import DbSession
 from app.dependencies.pagination import PageParams
-from app.dependencies.roles import require_roles
 from app.dependencies.scope import CurrentScope
-from app.models import RecruitmentRequest, Role, User
+from app.models import RecruitmentRequest, User
 from app.modules.gestion_manager import repository as repo
 from app.modules.gestion_manager import service
 from app.modules.gestion_manager.schemas import (
@@ -24,12 +23,11 @@ from app.modules.gestion_manager.schemas import (
     VersionOnly,
     VersionOut,
 )
+from app.services.permissions import require_permission
 
-Manager = Annotated[User, Depends(require_roles(Role.MANAGER))]
-ManagerOrHr = Annotated[User, Depends(require_roles(Role.MANAGER, Role.HR))]
-Staff = Annotated[
-    User, Depends(require_roles(Role.MANAGER, Role.HR, Role.RECRUITER, Role.INTERNAL_EVALUATOR))
-]
+Manager = Annotated[User, Depends(require_permission("request.author"))]
+ManagerOrHr = Annotated[User, Depends(require_permission("request.follow"))]
+Staff = Annotated[User, Depends(require_permission("request.read"))]
 
 router = APIRouter(
     prefix="/requests", tags=["gestion_manager"], dependencies=[Depends(get_current_user)]
@@ -61,6 +59,9 @@ def to_out(req: RecruitmentRequest, db) -> RequestOut:
         stage=req.stage,
         rejection_code=req.rejection_code,
         rejection_text=req.rejection_text,
+        closure_kind=req.closure_kind,
+        closed_reason=req.closed_reason,
+        closed_at=req.closed_at,
         version=req.version,
         created_at=req.created_at,
         updated_at=req.updated_at,

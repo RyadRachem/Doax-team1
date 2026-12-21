@@ -1,7 +1,6 @@
 """Approved candidate messages, approval metadata, content hash integrity, link placeholders,
 data accessibility (CV language + interviewer role), and independent email retry."""
 
-
 from sqlalchemy import func, select
 
 from app.core.security import utcnow
@@ -291,6 +290,7 @@ def test_tampered_content_wrong_approver_and_bad_placeholders_rejected(
     auth,
 ):
     from app.models import Role
+
     iv = planned(client, w, 0, at(w.day, 10), [("archi", "amel")])
     cand_id = _iv(client, w, iv)["candidate"]["id"]
     mail.outbox.clear()

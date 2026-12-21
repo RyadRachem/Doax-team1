@@ -180,8 +180,29 @@ def test_permission_matrix():
     assert not can(Role.ASSESSOR, "interview.plan")
     assert can(Role.ASSESSOR, "assessor.evaluate")
     assert not can(Role.INTERNAL_EVALUATOR, "assessor.evaluate")
+    # Stage 7 work (interviews, assessors, reminders, messages) stays with the evaluator and the
+    # assessors; HR, manager and recruiter read submitted evaluations through stage 8 only.
+    stage7 = [a for a in PERMISSIONS if a.split(".")[0] in STAGE7_PREFIXES]
+    assert stage7
     for role in (Role.HR, Role.MANAGER, Role.RECRUITER):
-        assert not any(can(role, action) for action in PERMISSIONS)
+        assert not any(can(role, action) for action in stage7), role
+    assert can(Role.RECRUITER, "evaluation.read_submitted")
+    assert not can(Role.INTERNAL_EVALUATOR, "evaluation.read_submitted")
+    # dual validation: both HR and the manager, nobody else
+    assert {r for r in Role if can(r, "decision.validate")} == {Role.HR, Role.MANAGER}
+    assert {r for r in Role if can(r, "opinion.answer")} == {Role.MANAGER}
+    assert {r for r in Role if can(r, "audit.read")} == {Role.HR}
+    assert all(can(r, "notification.own") for r in Role)
+
+
+STAGE7_PREFIXES = (
+    "interview",
+    "assessor",
+    "skill",
+    "reschedule_request",
+    "candidate_message",
+    "reminder",
+)
 
 
 def test_unknown_permission_fails_closed():

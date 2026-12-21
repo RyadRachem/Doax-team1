@@ -9,6 +9,12 @@ from app.models.candidate import (
     CvProject,
     CvSkillEvidence,
 )
+from app.models.decision import (
+    ComplementaryEvaluation,
+    EvaluationSynthesis,
+    FinalDecision,
+    ManagerOpinion,
+)
 from app.models.evaluation import (
     BOOKED_STATUSES,
     HOLDING_RESPONSES,
@@ -46,6 +52,10 @@ from app.models.request import (
 from app.models.user import AuditLog, RefreshToken, Role, User
 
 __all__ = [
+    "ComplementaryEvaluation",
+    "EvaluationSynthesis",
+    "FinalDecision",
+    "ManagerOpinion",
     "BOOKED_STATUSES",
     "HOLDING_RESPONSES",
     "Notification",

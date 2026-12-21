@@ -46,6 +46,8 @@ APPLICATION_STATUSES = (
     "withdrawn",
     "hired",
 )
+CLASSIFICATIONS = ("priority", "possible", "unsuitable")
+APPLICATION_SOURCES = ("public_form", "recruiter")
 
 
 def _in(values: tuple[str, ...]) -> str:
@@ -76,6 +78,11 @@ class Application(TimestampMixin, Base):
     __table_args__ = (
         CheckConstraint(f"status IN {_in(APPLICATION_STATUSES)}", name="status"),
         UniqueConstraint("candidate_id", "posting_id", name="uq_applications_candidate_posting"),
+        CheckConstraint(
+            f"classification IS NULL OR classification IN {_in(CLASSIFICATIONS)}",
+            name="classification",
+        ),
+        CheckConstraint(f"source IN {_in(APPLICATION_SOURCES)}", name="source"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
@@ -85,6 +92,18 @@ class Application(TimestampMixin, Base):
     candidate_id: Mapped[int] = mapped_column(ForeignKey("candidates.id"), index=True)
     posting_id: Mapped[int] = mapped_column(ForeignKey("job_postings.id"), index=True)
     status: Mapped[str] = mapped_column(String(20), default="received")
+    # How the application arrived; channel is free text (e.g. "LinkedIn", "salon").
+    source: Mapped[str] = mapped_column(String(20), default="recruiter", server_default="recruiter")
+    channel: Mapped[str | None] = mapped_column(String(120))
+    cover_message: Mapped[str | None] = mapped_column(Text)
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Stage 5 sorting by the recruiter (not a decision).
+    classification: Mapped[str | None] = mapped_column(String(20))
+    screening_note: Mapped[str | None] = mapped_column(Text)
+    # Stage 6 decision (shortlist / reject), justification mandatory.
+    decision_reason: Mapped[str | None] = mapped_column(Text)
+    decided_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
 

@@ -4,9 +4,8 @@ from fastapi import APIRouter, Depends, Path
 
 from app.dependencies.auth import get_current_user
 from app.dependencies.db import DbSession
-from app.dependencies.roles import require_roles
 from app.dependencies.scope import CurrentScope
-from app.models import JobPosting, RecruitmentRequest, Role, SearchStrategy, User
+from app.models import JobPosting, RecruitmentRequest, SearchStrategy, User
 from app.modules.gestion_recruteur import repository as repo
 from app.modules.gestion_recruteur import service
 from app.modules.gestion_recruteur.schemas import (
@@ -19,10 +18,11 @@ from app.modules.gestion_recruteur.schemas import (
     StrategyUpdate,
     VersionOnly,
 )
+from app.services.permissions import require_permission
 
-Recruiter = Annotated[User, Depends(require_roles(Role.RECRUITER))]
-Hr = Annotated[User, Depends(require_roles(Role.HR))]
-Readers = Annotated[User, Depends(require_roles(Role.MANAGER, Role.HR, Role.RECRUITER))]
+Recruiter = Annotated[User, Depends(require_permission("posting.write"))]
+Hr = Annotated[User, Depends(require_permission("posting.review"))]
+Readers = Annotated[User, Depends(require_permission("posting.read"))]
 
 router = APIRouter(
     prefix="/requests", tags=["gestion_recruteur"], dependencies=[Depends(get_current_user)]

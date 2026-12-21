@@ -5,9 +5,8 @@ from fastapi import APIRouter, Depends, Query
 from app.dependencies.auth import get_current_user
 from app.dependencies.db import DbSession
 from app.dependencies.pagination import PageParams
-from app.dependencies.roles import require_roles
 from app.dependencies.scope import CurrentScope
-from app.models import Role, User
+from app.models import User
 from app.modules.gestion_rh import repository as repo
 from app.modules.gestion_rh import service
 from app.modules.gestion_rh.schemas import (
@@ -16,8 +15,9 @@ from app.modules.gestion_rh.schemas import (
     AssignmentPage,
     AssignmentUpdate,
 )
+from app.services.permissions import require_permission
 
-Hr = Annotated[User, Depends(require_roles(Role.HR))]
+Hr = Annotated[User, Depends(require_permission("assignment.manage"))]
 AnyStaff = Annotated[User, Depends(get_current_user)]
 
 router = APIRouter(

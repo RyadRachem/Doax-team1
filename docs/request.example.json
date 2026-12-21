@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0",
+  "application_id": "app_demo_01",
+  "document_id": "cv_demo_01_v1",
+  "document_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  "document_language": "fr",
+  "profile": {
+    "contact": {
+      "full_name": "Demo Candidate",
+      "email": "demo@example.org",
+      "phone": null,
+      "city": "Oran"
+    },
+    "education": [
+      {"qualification": "Master en informatique", "institution": "Université Exemple", "graduation_year": 2024}
+    ],
+    "experiences": [
+      {
+        "kind": "internship",
+        "title": "Stagiaire data",
+        "organization": "Banque Exemple",
+        "start": "2024-02",
+        "end": "2024-06",
+        "responsibilities": ["Développement de tableaux de bord"],
+        "technologies": ["Power BI"]
+      }
+    ],
+    "projects": [
+      {"name": "Analyse de ventes", "kind": "academic", "technologies": ["SQL"]}
+    ],
+    "skills": ["Power BI", "SQL"],
+    "technologies": ["Power BI", "SQL"],
+    "skill_evidence": [
+      {
+        "skill": "Power BI",
+        "evidence_type": "professional_project",
+        "page": 1,
+        "chunk_id": "p1-experience-01",
+        "quotation": "Création de tableaux de bord Power BI pour la banque.",
+        "confidence": null,
+        "duration_months": null
+      },
+      {
+        "skill": "SQL",
+        "evidence_type": "academic_project",
+        "page": 2,
+        "chunk_id": "p2-projects-01",
+        "quotation": "Projet universitaire : analyse de ventes en SQL."
+      }
+    ],
+    "certifications": [],
+    "languages": ["français", "anglais"],
+    "estimated_experience_months": null,
+    "stated_seniority": null,
+    "quality_flags": []
+  }
+}

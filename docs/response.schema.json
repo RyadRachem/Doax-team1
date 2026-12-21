@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "status": {
+      "enum": [
+        "imported",
+        "unchanged"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "candidate_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Candidate Id",
+      "type": "string"
+    },
+    "application_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Application Id",
+      "type": "string"
+    },
+    "document_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Document Id",
+      "type": "string"
+    },
+    "job_id": {
+      "minLength": 1,
+      "pattern": "\\S",
+      "title": "Job Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "candidate_id",
+    "application_id",
+    "document_id",
+    "job_id"
+  ],
+  "title": "ImportReceipt",
+  "type": "object"
+}

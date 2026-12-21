@@ -1,0 +1,54 @@
+# Whole stack in one command:
+#   docker compose up -d --build
+#     api      -> http://localhost:8000 (migrates and seeds at start)
+#     db       -> PostgreSQL 18 on localhost:5433
+#     mailpit  -> SMTP 1025, web UI http://localhost:8025
+# Only the database and Mailpit (to run the API from the venv):  docker compose up -d db mailpit
+# Host port 5433 avoids the PostgreSQL Windows service already listening on 5432.
+name: doxa
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-doxa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-doxa}
+      POSTGRES_DB: ${POSTGRES_DB:-doxa}
+    ports: ["${POSTGRES_PORT:-5433}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit
+    ports: ["1025:1025", "8025:8025"]
+
+  api:
+    build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-doxa}:${POSTGRES_PASSWORD:-doxa}@db:5432/${POSTGRES_DB:-doxa}
+      DB_HOSTADDR: ""
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      ALLOWED_HOSTS: localhost,127.0.0.1
+    depends_on:
+      db: {condition: service_healthy}
+      mailpit: {condition: service_started}
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+volumes:
+  pgdata:

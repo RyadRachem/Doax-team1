@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     backend_mode: Literal["mock", "http"] = "mock"
     backend_base_url: str = "http://localhost:8000"
 
+    # Orchestration: "agents" = supervisor + specialist agents (code planner as fallback); "code" = code planner only
+    orchestrator_mode: Literal["agents", "code"] = "agents"
+
     max_questions: int = 6
     default_language: str = "fr"
 

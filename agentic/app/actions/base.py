@@ -8,7 +8,7 @@ from app.core.permissions import Role, UserContext
 from app.schemas.actions import ActionResultCard, PendingAction, PendingActionCard
 from app.tools.backend_client import BackendClient
 
-PrepareStatus = Literal["ready", "missing", "invalid", "ambiguous", "not_found", "nothing_to_do"]
+PrepareStatus = Literal["ready", "missing", "invalid", "ambiguous", "not_found", "nothing_to_do", "blocked"]
 
 
 @dataclass
@@ -26,6 +26,7 @@ class ActionSpec(ABC):
     allowed_roles: set[Role]
     required: list[str]
     slot_descriptions: dict[str, str]  # how to ask for each piece of information
+    chat_enabled: bool = True  # offered as a tool to the chat (action agent)
 
     def clean(self, params: dict) -> tuple[dict, str | None]:
         """Normalize values. Returns (params, error message or None)."""
@@ -34,6 +35,9 @@ class ActionSpec(ABC):
     @abstractmethod
     def prepare(self, params: dict, user: UserContext, backend: BackendClient) -> PrepareResult:
         """Build the exact proposal. Must NOT change any data."""
+
+    def on_ready(self, action: PendingAction, user: UserContext) -> None:  # noqa: B027 (optional hook)
+        """Called once the proposal is saved and waiting for the click (e.g. to link an orchestration run)."""
 
     @abstractmethod
     def execute(self, action: PendingAction, user: UserContext, backend: BackendClient

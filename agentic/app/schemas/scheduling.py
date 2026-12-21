@@ -91,3 +91,29 @@ class ReschedulePlan(BaseModel):
              c.after.start.isoformat() if c.after else None)
             for c in self.changes
         )
+
+
+# ---- shortlist scheduling (orchestration) ----
+
+class ShortlistedCandidate(BaseModel):
+    """A shortlisted application, reduced to what planning and interview kits need (no contact details)."""
+
+    application_id: str
+    candidate_label: str
+    language: str = "fr"            # language of the CV: interview questions are written in it
+    rank: int = 0
+    skills: list[str] = Field(default_factory=list)
+    years_experience: int | None = None
+    highlights: list[str] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)
+
+
+class InterviewTemplate(BaseModel):
+    """How the interviews of a recruitment are run: what is evaluated, for how long."""
+
+    recruitment_id: str
+    job_title: str
+    criteria: list[str]
+    duration_minutes: int = 60
+    interview_type: str = "technique"
+    max_per_assessor_per_day: int = 3

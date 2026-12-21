@@ -55,7 +55,8 @@ def confirm(action_id: str, user: UserContext = Depends(get_user_context),
             actions: ActionService = Depends(get_actions), agent: ChatAgent = Depends(get_agent)):
     outcome = actions.confirm(user, action_id)
     action = actions.store.get(action_id, user.user_id)
-    agent.conversations.add_message(action.conversation_id, "assistant", outcome.message)
+    if agent.conversations.exists(action.conversation_id):  # orchestrator runs have no chat conversation
+        agent.conversations.add_message(action.conversation_id, "assistant", outcome.message)
     return outcome
 
 

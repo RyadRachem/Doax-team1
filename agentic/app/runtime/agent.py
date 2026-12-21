@@ -25,6 +25,7 @@ from app.guardrails.access import find_assessors_by_name, visible_interviews
 from app.guardrails.injection import looks_like_injection, wrap_untrusted
 from app.manager.draft import normalize
 from app.memory.conversations import KIND_ASSISTANT, ConversationStore
+from app.orchestration.kit_store import KitStore
 from app.runtime.action_service import ActionService
 from app.runtime.budget import AgentLimits, BudgetExceeded, RunBudget
 from app.runtime.prompts import build_system_prompt
@@ -64,12 +65,38 @@ class PrepareRescheduleArgs(BaseModel):
     reason: str | None = Field(None, description="Motif du désistement, tel que dit par l'utilisateur")
 
 
-PREPARE_ARGS: dict[str, type[BaseModel]] = {"reschedule_after_withdrawal": PrepareRescheduleArgs}
+class PrepareScheduleShortlistArgs(BaseModel):
+    recruitment: str | None = Field(None, description="Intitulé du poste ou référence, ex. Développeur Backend")
+    week_start: str | None = Field(None, description="Un jour de la semaine visée, AAAA-MM-JJ "
+                                                     "(par défaut : la semaine prochaine)")
+    duration_minutes: int | None = Field(None, description="Durée d'un entretien en minutes, seulement si "
+                                                           "l'utilisateur la précise")
+    with_kits: bool | None = Field(None, description="false seulement si l'utilisateur ne veut pas de kits "
+                                                     "d'entretien")
+
+
+class ListRecruitmentsArgs(BaseModel):
+    pass
+
+
+class MyKitsArgs(BaseModel):
+    candidate: str | None = Field(None, description="Nom ou libellé du candidat, pour filtrer")
+
+
+PREPARE_ARGS: dict[str, type[BaseModel]] = {
+    "reschedule_after_withdrawal": PrepareRescheduleArgs,
+    "schedule_shortlist": PrepareScheduleShortlistArgs,
+}
 PREPARE_HELP = {
     "reschedule_after_withdrawal": (
         "Prépare (sans rien modifier) la reprogrammation des entretiens d'un évaluateur qui se désiste : "
         "remplaçant qualifié au même créneau, sinon créneau proche, sinon demande au candidat. "
         "Affiche une carte de confirmation. Peut être appelé avec des informations partielles."),
+    "schedule_shortlist": (
+        "Organise (sans rien créer) les entretiens des candidats shortlistés d'un recrutement : trouve les "
+        "évaluateurs qualifiés, vérifie les disponibilités, propose un planning et cherche une alternative si "
+        "besoin. Affiche une carte de validation ; après validation, les entretiens sont créés et un kit de "
+        "questions est préparé par candidat."),
 }
 
 
@@ -89,13 +116,14 @@ class Tool:
 class ChatAgent:
     def __init__(self, conversations: ConversationStore, actions: ActionService, backend: BackendClient,
                  model_factory=get_chat_model, limits: AgentLimits = AgentLimits(),
-                 today: Callable[[], date] = date.today):
+                 today: Callable[[], date] = date.today, kit_store: KitStore | None = None):
         self.conversations = conversations
         self.actions = actions
         self.backend = backend
         self.model_factory = model_factory
         self.limits = limits
         self.today = today
+        self.kit_store = kit_store
 
     # ---- tools ----
 
@@ -105,7 +133,14 @@ class ChatAgent:
         if user.role in (Role.recruiter, Role.internal_evaluator):
             tools.append(Tool("list_assessors", "Liste les évaluateurs et leurs compétences.", ListAssessorsArgs,
                               self._list_assessors))
+            tools.append(Tool("list_my_recruitments", "Liste les recrutements sur lesquels l'utilisateur travaille.",
+                              ListRecruitmentsArgs, self._list_recruitments))
+        if user.role == Role.assessor and self.kit_store is not None:
+            tools.append(Tool("get_my_interview_kits", "Questions préparées pour mes entretiens, limitées aux "
+                                                       "critères que j'évalue.", MyKitsArgs, self._my_kits))
         for spec in self.actions.specs_for(user):  # only the actions this role may prepare
+            if not spec.chat_enabled:
+                continue
             tools.append(Tool(f"prepare_{spec.action_type}", PREPARE_HELP[spec.action_type],
                               PREPARE_ARGS[spec.action_type], self._make_prepare(spec.action_type)))
         return tools
@@ -134,6 +169,22 @@ class ChatAgent:
             assessors = [a for a in assessors if normalize(args.skill) in {normalize(s) for s in a.skills}]
         out = [{"name": a.name, "skills": a.skills} for a in assessors]
         return {"assessors": out}, None, f"{len(out)} évaluateur(s)"
+
+    def _list_recruitments(self, user: UserContext, conversation_id: str, args: ListRecruitmentsArgs):
+        mine = self.backend.get_assignments(user)
+        out = [{"recruitment_id": r["recruitment_id"], "job_title": r["job_title"], "status": r["status"]}
+               for r in self.backend.get_recruitments(user) if r["recruitment_id"] in mine]
+        return {"recruitments": out}, None, f"{len(out)} recrutement(s)"
+
+    def _my_kits(self, user: UserContext, conversation_id: str, args: MyKitsArgs):
+        kits = self.kit_store.for_assessor(user, self.backend)
+        if args.candidate:
+            kits = [k for k in kits if normalize(args.candidate) in normalize(k.candidate_label)]
+        out = [{"candidate": k.candidate_label, "slot": k.slot, "my_criteria": k.my_criteria, "summary": k.summary,
+                "focus_points": k.focus_points,
+                "questions": [{"criterion": q.criterion, "question": q.question, "look_for": q.look_for}
+                              for q in k.questions]} for k in kits]
+        return {"kits": out, "count": len(out)}, None, f"{len(out)} kit(s)"
 
     def _make_prepare(self, action_type: str):
         def run(user: UserContext, conversation_id: str, args: BaseModel):

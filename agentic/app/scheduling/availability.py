@@ -7,6 +7,8 @@ from app.schemas.scheduling import ACTIVE_INTERVIEW_STATUSES, CandidatePreferenc
 WORK_START = time(9, 0)
 WORK_END = time(17, 0)
 SLOT_STEP = timedelta(minutes=30)
+# Python numbers days Monday=0 ... Sunday=6. Doxa (Algeria) works Sunday to Thursday; the week starts on Sunday.
+WORKING_WEEKDAYS = frozenset({6, 0, 1, 2, 3})
 
 
 def overlaps(a_start: datetime, a_end: datetime, b_start: datetime, b_end: datetime) -> bool:
@@ -14,7 +16,7 @@ def overlaps(a_start: datetime, a_end: datetime, b_start: datetime, b_end: datet
 
 
 def within_working_hours(start: datetime, end: datetime) -> bool:
-    return (start.date() == end.date() and start.weekday() < 5
+    return (start.date() == end.date() and start.weekday() in WORKING_WEEKDAYS
             and start.time() >= WORK_START and end.time() <= WORK_END)
 
 
@@ -27,10 +29,15 @@ def within_preferences(start: datetime, end: datetime, pref: CandidatePreference
     return False
 
 
+def week_start_of(day: date) -> date:
+    """The Sunday that starts the week containing `day`."""
+    return day - timedelta(days=(day.weekday() + 1) % 7)
+
+
 def working_days(start_day: date, count: int) -> list[date]:
     days, current = [], start_day
     while len(days) < count:
-        if current.weekday() < 5:
+        if current.weekday() in WORKING_WEEKDAYS:
             days.append(current)
         current += timedelta(days=1)
     return days
@@ -65,6 +72,13 @@ class Calendar:
 
     def workload(self, assessor_id: str) -> int:
         return sum(1 for i in self._active() if any(s.assessor_id == assessor_id for s in i.assessors))
+
+    def day_load(self, assessor_id: str, day: date) -> int:
+        return sum(1 for i in self._active()
+                   if i.start.date() == day and any(s.assessor_id == assessor_id for s in i.assessors))
+
+    def add(self, interview: Interview) -> None:
+        self.interviews[interview.interview_id] = interview.model_copy(deep=True)
 
     def replace_assessor(self, interview_id: str, old_id: str, new_id: str) -> None:
         for seat in self.interviews[interview_id].assessors:

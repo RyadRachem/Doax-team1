@@ -37,6 +37,24 @@ CREATE TABLE IF NOT EXISTS pending_actions (
 );
 CREATE INDEX IF NOT EXISTS idx_pending_conversation ON pending_actions (conversation_id, action_type, status);
 
+-- Orchestration runs (planner / executor / replanner), paused while waiting for approval.
+CREATE TABLE IF NOT EXISTS plan_runs (
+    id          TEXT PRIMARY KEY,
+    owner_id    TEXT NOT NULL,
+    workflow    TEXT NOT NULL,
+    status      TEXT NOT NULL,
+    payload     TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+);
+
+-- Interview kits per interview, delivered to the assessors who sit in it.
+CREATE TABLE IF NOT EXISTS interview_kits (
+    interview_id    TEXT PRIMARY KEY,
+    recruitment_id  TEXT NOT NULL,
+    application_id  TEXT NOT NULL,
+    payload         TEXT NOT NULL
+);
+
 -- Stand-ins for the backend until its scheduling and notification APIs exist.
 CREATE TABLE IF NOT EXISTS mock_interviews (
     interview_id  TEXT PRIMARY KEY,

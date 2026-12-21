@@ -46,6 +46,10 @@ class ConversationStore:
                        (state.model_dump_json(), state.updated_at, state.id, state.owner_id))
         return state
 
+    def exists(self, conversation_id: str) -> bool:
+        with connect(self.db_path) as db:
+            return db.execute("SELECT 1 FROM conversations WHERE id = ?", (conversation_id,)).fetchone() is not None
+
     def add_message(self, conversation_id: str, role: str, content: str) -> Message:
         message = Message(role=role, content=content, created_at=now())
         with connect(self.db_path) as db:

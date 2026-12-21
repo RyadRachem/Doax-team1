@@ -49,6 +49,8 @@ class PendingActionCard(BaseModel):
     rows: list[CardRow] = Field(default_factory=list)
     effects: list[str] = Field(default_factory=list, description="What will happen on Confirm")
     warnings: list[str] = Field(default_factory=list)
+    trace: list[str] = Field(default_factory=list, description="Steps the agent went through (orchestration)")
+    details_url: str | None = None
     status: ActionStatus
     expires_at: str | None = None
     confirm_url: str
@@ -63,6 +65,7 @@ class ActionResultCard(BaseModel):
     title: str
     message: str
     details: list[str] = Field(default_factory=list)
+    details_url: str | None = None
 
 
 Card = PendingActionCard | ActionResultCard

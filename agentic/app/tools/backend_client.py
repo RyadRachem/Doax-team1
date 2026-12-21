@@ -5,6 +5,7 @@ Endpoint paths in HttpBackendClient are our proposal (see docs/agentic-contracts
 
 import json
 import uuid
+from collections import defaultdict
 from datetime import date
 from typing import Protocol
 
@@ -20,7 +21,9 @@ from app.schemas.scheduling import (
     CandidatePreference,
     ChangeKind,
     Interview,
+    InterviewTemplate,
     RescheduleChange,
+    ShortlistedCandidate,
     Unavailability,
 )
 from app.tools import mock_data
@@ -41,6 +44,12 @@ class BackendClient(Protocol):
     def get_candidate_preferences(self, user: UserContext) -> dict[str, CandidatePreference]: ...
     def apply_interview_changes(self, user: UserContext, changes: list[RescheduleChange], reason: str,
                                 idempotency_key: str) -> dict: ...
+    # shortlist scheduling
+    def get_shortlist(self, user: UserContext, recruitment_id: str) -> list[ShortlistedCandidate]: ...
+    def get_interview_template(self, user: UserContext, recruitment_id: str) -> InterviewTemplate: ...
+    def get_closed_days(self, user: UserContext) -> set[date]: ...
+    def get_past_evaluations(self, user: UserContext) -> dict[str, dict[str, int]]: ...
+    def create_interviews(self, user: UserContext, interviews: list[Interview], idempotency_key: str) -> dict: ...
 
 
 class MockBackendClient:
@@ -173,6 +182,62 @@ class MockBackendClient:
                        (idempotency_key, json.dumps(result)))
             return result
 
+    # ---- shortlist scheduling ----
+
+    def _check_assigned(self, user: UserContext, recruitment_id: str) -> None:
+        if recruitment_id not in self.get_assignments(user):
+            raise NotFoundError("Recrutement introuvable.")  # same answer as "not allowed"
+
+    def get_shortlist(self, user: UserContext, recruitment_id: str) -> list[ShortlistedCandidate]:
+        self._check_assigned(user, recruitment_id)
+        return [ShortlistedCandidate.model_validate(c) for c in mock_data.SHORTLISTS.get(recruitment_id, [])]
+
+    def get_interview_template(self, user: UserContext, recruitment_id: str) -> InterviewTemplate:
+        self._check_assigned(user, recruitment_id)
+        template = mock_data.INTERVIEW_TEMPLATES.get(recruitment_id)
+        if template is None:
+            raise NotFoundError("Aucun modèle d'entretien pour ce recrutement.")
+        return InterviewTemplate.model_validate(template)
+
+    def get_closed_days(self, user: UserContext) -> set[date]:
+        return {date.fromisoformat(d) for d in mock_data.build_closed_days(self.monday)}
+
+    def get_past_evaluations(self, user: UserContext) -> dict[str, dict[str, int]]:
+        return {k: dict(v) for k, v in mock_data.PAST_EVALUATIONS.items()}
+
+    def create_interviews(self, user: UserContext, interviews: list[Interview], idempotency_key: str) -> dict:
+        """All or nothing. Refuses duplicates and double bookings. Notifies each assessor once."""
+        for interview in interviews:
+            self._check_assigned(user, interview.recruitment_id)
+        with connect(self.db_path) as db:
+            done = db.execute("SELECT result FROM mock_idempotency WHERE key = ?", (idempotency_key,)).fetchone()
+            if done:
+                return json.loads(done["result"])
+            rows = db.execute("SELECT payload FROM mock_interviews").fetchall()
+            existing = [Interview.model_validate(json.loads(r["payload"])) for r in rows]
+            taken = {i.interview_id for i in existing}
+            if any(i.interview_id in taken for i in interviews):
+                raise StaleDataError("Un entretien avec cet identifiant existe déjà.")
+            problems = find_conflicts(existing + interviews)
+            if problems:
+                raise StaleDataError("Le planning n'est plus valide : " + " ".join(problems))
+
+            per_assessor = defaultdict(list)
+            for interview in interviews:
+                db.execute("INSERT INTO mock_interviews (interview_id, payload) VALUES (?, ?)",
+                           (interview.interview_id, interview.model_dump_json()))
+                for seat in interview.assessors:
+                    per_assessor[seat.assessor_id].append(interview.interview_id)
+            for assessor_id, ids in per_assessor.items():
+                db.execute("INSERT INTO mock_notifications (idempotency_key, recipient, kind, payload) "
+                           "VALUES (?, ?, ?, ?)", (idempotency_key, assessor_id, "assessor_assigned",
+                                                   json.dumps({"interview_ids": ids})))
+            result = {"created_interviews": [i.interview_id for i in interviews],
+                      "notifications_sent": len(per_assessor)}
+            db.execute("INSERT INTO mock_idempotency (key, result) VALUES (?, ?)",
+                       (idempotency_key, json.dumps(result)))
+            return result
+
     def list_notifications(self) -> list[dict]:
         """Mock only: what would have been sent."""
         with connect(self.db_path) as db:
@@ -245,3 +310,21 @@ class HttpBackendClient:
         return self._request(user, "POST", "/api/interviews/reschedule",
                              headers={"Idempotency-Key": idempotency_key},
                              json={"reason": reason, "changes": [c.model_dump(mode="json") for c in changes]})
+
+    def get_shortlist(self, user: UserContext, recruitment_id: str) -> list[ShortlistedCandidate]:
+        return [ShortlistedCandidate.model_validate(c) for c in
+                self._request(user, "GET", f"/api/recruitments/{recruitment_id}/shortlist")]
+
+    def get_interview_template(self, user: UserContext, recruitment_id: str) -> InterviewTemplate:
+        return InterviewTemplate.model_validate(
+            self._request(user, "GET", f"/api/recruitments/{recruitment_id}/interview-template"))
+
+    def get_closed_days(self, user: UserContext) -> set[date]:
+        return {date.fromisoformat(d) for d in self._request(user, "GET", "/api/calendar/closed-days")}
+
+    def get_past_evaluations(self, user: UserContext) -> dict[str, dict[str, int]]:
+        return self._request(user, "GET", "/api/assessors/past-evaluations")
+
+    def create_interviews(self, user: UserContext, interviews: list[Interview], idempotency_key: str) -> dict:
+        return self._request(user, "POST", "/api/interviews/batch", headers={"Idempotency-Key": idempotency_key},
+                             json={"interviews": [i.model_dump(mode="json") for i in interviews]})

@@ -91,6 +91,7 @@ class ActionService:
             "cancel_url": f"/actions/{action.id}/cancel",
         })
         action = self.store.make_ready(action, result.preview, card, self.ttl)
+        spec.on_ready(action, user)
         return PrepareOutcome("ready", result.message, card=action.card)
 
     # ---- confirm / cancel (called by the user's click only) ----

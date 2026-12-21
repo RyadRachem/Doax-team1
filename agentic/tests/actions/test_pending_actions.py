@@ -2,7 +2,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.actions.registry import ACTIONS
+from app.actions.registry import build_actions
 from app.core.exceptions import NotFoundError
 from app.core.permissions import Role, UserContext
 from app.database.connection import init_db
@@ -26,7 +26,7 @@ def env(tmp_path):
     db = str(tmp_path / "t.db")
     init_db(db)
     backend = MockBackendClient(db, today=TODAY)
-    return ActionService(PendingActionStore(db), backend, ACTIONS), backend
+    return ActionService(PendingActionStore(db), backend, build_actions()), backend
 
 
 def candidate_messages(backend):

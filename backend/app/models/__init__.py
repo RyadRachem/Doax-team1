@@ -1,4 +1,30 @@
 from app.models.base import Base
+from app.models.misc import Assignment, EmailLog, StatusHistory
+from app.models.request import (
+    RecruitmentRequest,
+    RequestComment,
+    RequestPosition,
+    RequestSkill,
+    RequestStatus,
+    RequestVersion,
+    SkillCategory,
+)
 from app.models.user import AuditLog, RefreshToken, Role, User
 
-__all__ = ["AuditLog", "Base", "RefreshToken", "Role", "User"]
+__all__ = [
+    "Assignment",
+    "AuditLog",
+    "Base",
+    "EmailLog",
+    "RecruitmentRequest",
+    "RefreshToken",
+    "RequestComment",
+    "RequestPosition",
+    "RequestSkill",
+    "RequestStatus",
+    "RequestVersion",
+    "Role",
+    "SkillCategory",
+    "StatusHistory",
+    "User",
+]

@@ -53,3 +53,64 @@ class UserPage(BaseModel):
     page: int
     page_size: int
     total: int
+
+
+# ---- Request review (HR) ----
+from datetime import datetime  # noqa: E402
+from typing import Annotated, Literal  # noqa: E402
+
+from pydantic import StringConstraints  # noqa: E402
+
+from app.services.workflow.reasons import REQUEST_REJECTION_CODES  # noqa: E402
+
+NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
+
+
+class ApproveIn(Strict):
+    version: int = Field(ge=1)
+
+
+class ReturnIn(Strict):
+    version: int = Field(ge=1)
+    comment: NonBlank
+
+
+RejectCode = Literal[REQUEST_REJECTION_CODES]  # type: ignore[valid-type]
+
+
+class RejectIn(Strict):
+    version: int = Field(ge=1)
+    reason_code: RejectCode
+    reason_text: NonBlank
+
+
+# ---- Assignments ----
+class AssignmentCreate(Strict):
+    user_id: str = Field(min_length=1, max_length=40)
+    request_id: str = Field(min_length=1, max_length=40)
+    role_in_request: Literal["recruiter", "internal_evaluator"]
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+
+
+class AssignmentUpdate(Strict):
+    version: int = Field(ge=1)
+    ends_at: datetime
+
+
+class AssignmentOut(BaseModel):
+    id: str
+    user_id: str
+    request_id: str
+    role_in_request: str
+    starts_at: datetime
+    ends_at: datetime | None
+    active: bool
+    version: int
+
+
+class AssignmentPage(BaseModel):
+    items: list[AssignmentOut]
+    page: int
+    page_size: int
+    total: int

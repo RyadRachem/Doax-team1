@@ -37,6 +37,12 @@ class Settings(BaseSettings):
     rate_public_ip: str = "120/60"
     rate_internal_ip: str = "120/60"
 
+    email_backend: Literal["smtp", "memory"] = "smtp"
+    smtp_host: str = "localhost"
+    smtp_port: int = 1025
+    smtp_from: str = "no-reply@doxa.local"
+    smtp_timeout: float = 5.0
+
     business_timezone: str = "Africa/Algiers"
     password_min_length: int = 10
 

@@ -12,3 +12,9 @@
 | D8 | `must_change_password` gives 403 `password_change_required`. `change-password` returns a fresh token pair and needs at least 10 characters. | Not specified; minimal choices. |
 | D9 | Access tokens stay valid for their 15 minutes after logout or password change (only refresh tokens are revoked). Disabled users and role changes take effect at once. | Matches the spec; no access-token denylist. |
 | D10 | `docker-compose.yml` is written but unverified on this machine. | Docker not installed. |
+| D11 | Drafts may be fully empty; completeness is checked only on submit. Blank strings count as missing. | Handwritten note "drafts may be incomplete". |
+| D12 | HR sees all requests including drafts (spec: global read). Recruiters and evaluators see a request only when it is approved or closed and they hold an assignment in force for that role. | Staff must not see a manager's unfinished draft. |
+| D13 | Request stage: draft/returned 1, submitted 2, approved 3, rejected stays 2. Stages 4-9 are advanced by later phases through the same transition table. | Section 7. |
+| D14 | A request snapshot is stored on every submission (`request_versions`). | "Old versions visible" after a return. |
+| D15 | The missing-list email is sent in the request thread, in its own transaction. SMTP errors are logged as `failed` and a failed attempt does not count as "already sent". | The 422 rolls the request back; failed sends must be retriable. |
+| D16 | In-app notifications (e.g. to the manager when HR returns a request) are not built yet; they arrive in phase 8. | Phase plan. |

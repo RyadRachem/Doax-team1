@@ -5,6 +5,7 @@ from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.core.database import new_session
+from app.services.hooks import discard_after_commit, run_after_commit
 
 
 def get_db() -> Iterator[Session]:
@@ -16,7 +17,10 @@ def get_db() -> Iterator[Session]:
         session.commit()
     except Exception:
         session.rollback()
+        discard_after_commit(session)
         raise
+    else:
+        run_after_commit(session)
     finally:
         session.close()
 

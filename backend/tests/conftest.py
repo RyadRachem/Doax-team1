@@ -12,6 +12,7 @@ os.environ["DATABASE_URL"] = _db_url.replace("-pooler", "")
 os.environ.setdefault("DB_HOSTADDR", _dotenv.get("DB_HOSTADDR") or "")
 os.environ["DB_SCHEMA"] = "doxa_test"
 os.environ["APP_ENV"] = "test"
+os.environ["EMAIL_BACKEND"] = "memory"
 os.environ["JWT_SECRET"] = "test-secret-test-secret-test-secret-123456"
 os.environ["ALLOWED_HOSTS"] = "testserver,localhost"
 os.environ["CORS_ORIGINS"] = "http://localhost:3000"
@@ -28,6 +29,7 @@ from app.core.security import hash_password  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.middleware.rate_limit import store  # noqa: E402
 from app.models import Role, User  # noqa: E402
+from app.services.email import memory_sender  # noqa: E402
 
 PASSWORD = "correct-horse-battery"
 
@@ -61,6 +63,9 @@ def clean(database):
         c.execute(sa.text(f"TRUNCATE {tables} RESTART IDENTITY CASCADE"))
     engine.dispose()
     store.clear()
+    mail = memory_sender()
+    mail.outbox.clear()
+    mail.fail = False
     yield
 
 
@@ -131,3 +136,8 @@ def db():
     yield session
     session.rollback()
     session.close()
+
+
+@pytest.fixture
+def mail():
+    return memory_sender()

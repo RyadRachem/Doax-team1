@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Plus,
   ArrowRight,
   FolderKanban,
   Undo2,
@@ -14,7 +13,6 @@ import { StatusBadge } from '../../components/StatusBadge.jsx';
 import { EmptyState } from '../../components/EmptyState.jsx';
 import { Pagination } from '../../components/Pagination.jsx';
 import {
-  ActivityFeedCard,
   DashboardWelcome,
   KpiCard,
   PendingActionsCard,
@@ -24,12 +22,13 @@ import { Reveal } from '../../components/Motion.jsx';
 import { useAuth } from '../../auth/useAuth.js';
 import { useI18n } from '../../i18n/index.jsx';
 import { getWorkflowSteps, useRecruitmentStore } from '../../services/recruitmentService.js';
+import { displayRef, joinMeta } from '../../utils/displayRef.js';
 
 export default function ResponsableDashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { t, tr } = useI18n();
-  const { recruitments, auditHistory } = useRecruitmentStore();
+  const { recruitments } = useRecruitmentStore();
   const steps = getWorkflowSteps();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
@@ -87,9 +86,6 @@ export default function ResponsableDashboardPage() {
           <>
             <Button variant="secondary" icon={ClipboardList} onClick={() => navigate('/grilles-evaluation')}>
               {t('dashboard.evalGridsBtn')}
-            </Button>
-            <Button variant="primary" icon={Plus} onClick={() => navigate('/mes-demandes')}>
-              {t('common.newRequest')}
             </Button>
           </>
         }
@@ -152,8 +148,6 @@ export default function ResponsableDashboardPage() {
               <EmptyState
                 title={t('dashboard.emptyRecruitmentsTitle')}
                 description={t('dashboard.emptyRecruitmentsDesc')}
-                actionLabel={t('common.newRequest')}
-                onAction={() => navigate('/mes-demandes')}
               />
             ) : (
               <>
@@ -170,21 +164,23 @@ export default function ResponsableDashboardPage() {
                     </thead>
                     <tbody>
                       {paginatedRecruitments.map((rec) => {
-                        const stepMeta = steps.find((s) => s.step === rec.currentStep);
-                        const progressPct = Math.round((rec.currentStep / 9) * 100);
+                        const step = Math.min(9, Math.max(1, Number(rec.currentStep) || 1));
+                        const stepMeta = steps.find((s) => s.step === step);
+                        const progressPct = Math.round((step / 9) * 100);
+                        const meta = joinMeta(rec.location, rec.contractType ? tr(rec.contractType) : '');
                         return (
                           <tr key={rec.id} className="rc-table__row-hover">
                             <td className="rc-table__cell-nowrap">
-                              <strong>{rec.id}</strong>
+                              <strong title={rec.id}>{displayRef(rec.id)}</strong>
                             </td>
                             <td>
                               <div>{rec.title}</div>
-                              <div className="rc-muted">{rec.location} · {tr(rec.contractType)}</div>
+                              {meta ? <div className="rc-muted">{meta}</div> : null}
                             </td>
                             <td>
                               <div className="rc-step-progress rc-step-progress--fit">
                                 <span>
-                                  {t('common.stepOf', { step: rec.currentStep })} — {tr(stepMeta?.label)}
+                                  {t('common.stepOf', { step })}{stepMeta?.label ? ` — ${tr(stepMeta.label)}` : ''}
                                 </span>
                                 <div className="rc-step-progress__track" aria-hidden="true">
                                   <div
@@ -242,9 +238,6 @@ export default function ResponsableDashboardPage() {
               segments={phaseSegments}
               total={recruitments.length}
             />
-          </Reveal>
-          <Reveal delay={280}>
-            <ActivityFeedCard title={t('dashboard.recentActivity')} events={auditHistory} limit={4} />
           </Reveal>
         </div>
       </div>

@@ -5,6 +5,7 @@ import { Button } from '../../components/Button.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
 import { useToast } from '../../components/useToast.js';
 import { useAuth } from '../../auth/useAuth.js';
+import { joinMeta } from '../../utils/displayRef.js';
 import {
   reviewPosting,
   reviewStrategy,
@@ -43,8 +44,8 @@ export default function DrhOffersPage() {
       showToast({
         message:
           decision === 'approve'
-            ? `Offre de ${recId} validée.`
-            : `Offre ${recId} renvoyée au recruteur pour ajustement.`,
+            ? 'Offre acceptée.'
+            : 'Offre renvoyée au recruteur avec votre commentaire.',
         tone: decision === 'approve' ? 'success' : 'info',
       });
     } catch (err) {
@@ -72,8 +73,8 @@ export default function DrhOffersPage() {
       showToast({
         message:
           decision === 'approve'
-            ? `Stratégie de ${recId} validée — passage à la réception des candidatures.`
-            : `Stratégie ${recId} renvoyée au recruteur pour ajustement.`,
+            ? 'Stratégie acceptée — passage à la réception des candidatures.'
+            : 'Stratégie renvoyée au recruteur avec votre commentaire.',
         tone: decision === 'approve' ? 'success' : 'info',
       });
     } catch (err) {
@@ -85,7 +86,7 @@ export default function DrhOffersPage() {
     <div className="rc-page">
       <div className="rc-page-header">
         <div>
-          <h1>Offres et stratégies à valider</h1>
+          <h1>Offres et stratégies</h1>
           <p className="rc-page-header__subtitle">
             Validation ou renvoi des projets d&apos;annonces et des canaux proposés par les recruteurs.
           </p>
@@ -112,7 +113,7 @@ export default function DrhOffersPage() {
                     />
                   ) : null}
                 </div>
-                <p className="rc-muted">{rec.id} · {rec.location}</p>
+                {joinMeta(rec.location) ? <p className="rc-muted">{rec.location}</p> : null}
               </div>
               <div className="rc-row">
                 {(rec.strategy?.channels || []).map((ch) => (
@@ -124,6 +125,18 @@ export default function DrhOffersPage() {
             {rec.posting?.summary ? (
               <p style={{ marginTop: 'var(--space-3)' }}>{rec.posting.summary}</p>
             ) : null}
+            {rec.posting?.status === 'waiting' && rec.posting.content ? (
+              <div className="rc-stack-sm" style={{ marginTop: 'var(--space-3)' }}>
+                {[
+                  ['Intitulé', rec.posting.content.title],
+                  ['Missions', rec.posting.content.responsibilities],
+                  ['Profil', rec.posting.content.profile],
+                  ['Conditions', rec.posting.content.terms],
+                ].filter(([, v]) => v).map(([k, v]) => (
+                  <p key={k}><strong>{k} :</strong> {v}</p>
+                ))}
+              </div>
+            ) : null}
 
             {rec.posting?.status === 'waiting' ? (
               <div
@@ -134,11 +147,11 @@ export default function DrhOffersPage() {
                   borderTop: '1px solid var(--border)',
                 }}
               >
-                <strong>Validation de l&apos;offre (étape 3)</strong>
+                <strong>Validation de l&apos;offre</strong>
                 <input
                   type="text"
                   className="rc-input-inline"
-                  placeholder="Commentaire DRH sur l'offre..."
+                  placeholder="Commentaire DRH (obligatoire pour renvoyer l'offre)..."
                   value={comments[`post-${rec.id}`] ?? ''}
                   onChange={(e) =>
                     setComments((prev) => ({ ...prev, [`post-${rec.id}`]: e.target.value }))
@@ -151,7 +164,7 @@ export default function DrhOffersPage() {
                     icon={CheckCircle2}
                     onClick={() => handleReviewPosting(rec.id, 'approve')}
                   >
-                    Valider l&apos;offre
+                    Accepter l&apos;offre
                   </Button>
                   <Button
                     variant="secondary"
@@ -159,7 +172,7 @@ export default function DrhOffersPage() {
                     icon={Undo2}
                     onClick={() => handleReviewPosting(rec.id, 'return')}
                   >
-                    Renvoyer au recruteur
+                    Renvoyer avec commentaire
                   </Button>
                 </div>
               </div>
@@ -174,12 +187,12 @@ export default function DrhOffersPage() {
                   borderTop: '1px solid var(--border)',
                 }}
               >
-                <strong>Validation de la stratégie de recherche (étape 4)</strong>
+                <strong>Validation de la stratégie de recherche</strong>
                 {rec.strategy.summary ? <p className="rc-muted">{rec.strategy.summary}</p> : null}
                 <input
                   type="text"
                   className="rc-input-inline"
-                  placeholder="Commentaire DRH sur la stratégie..."
+                  placeholder="Commentaire DRH (obligatoire pour renvoyer la stratégie)..."
                   value={comments[`strat-${rec.id}`] ?? ''}
                   onChange={(e) =>
                     setComments((prev) => ({ ...prev, [`strat-${rec.id}`]: e.target.value }))
@@ -192,7 +205,7 @@ export default function DrhOffersPage() {
                     icon={CheckCircle2}
                     onClick={() => handleReviewStrategy(rec.id, 'approve')}
                   >
-                    Valider la stratégie
+                    Accepter la stratégie
                   </Button>
                   <Button
                     variant="secondary"
@@ -200,7 +213,7 @@ export default function DrhOffersPage() {
                     icon={Undo2}
                     onClick={() => handleReviewStrategy(rec.id, 'return')}
                   >
-                    Renvoyer au recruteur
+                    Renvoyer avec commentaire
                   </Button>
                 </div>
               </div>

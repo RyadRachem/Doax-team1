@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.schemas.recruitment import HRBriefing, HRReview, RecruitmentDraft
+from app.schemas.recruitment import HiringReason, HRBriefing, HRReview, RecruitmentDraft
 
 
 class ConversationStatus(str, Enum):
@@ -52,8 +52,21 @@ class SendMessageIn(BaseModel):
     message: str = Field(..., min_length=1, max_length=4000)
 
 
+class SubmitCompletions(BaseModel):
+    """Values the manager typed in the "Send to HR" dialog for what the conversation left empty."""
+
+    job_title: str | None = Field(None, max_length=200)
+    reason: HiringReason | None = None
+    start_date: str | None = Field(None, max_length=10)
+    location: str | None = Field(None, max_length=200)
+    headcount: int | None = Field(None, ge=1, le=10000)
+    responsibilities: str | None = Field(None, max_length=10000)
+    must_have_skill: str | None = Field(None, max_length=120, description="Skill to send as required (day one)")
+
+
 class SubmitIn(BaseModel):
     confirm: bool = Field(..., description="Must be true: the manager clicked 'Send to HR'")
+    completions: SubmitCompletions | None = None
 
 
 class AssistantTurn(BaseModel):
@@ -63,6 +76,11 @@ class AssistantTurn(BaseModel):
     draft: RecruitmentDraft
     missing: list[Gap] = Field(default_factory=list)
     review: HRReview | None = None
+    # For the "Send to HR" dialog, on every turn: what still blocks sending (in the manager's words), the HR
+    # warnings, and whether the request can be sent now.
+    blocking: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    can_submit: bool = False
 
 
 class ConversationOut(BaseModel):

@@ -57,7 +57,7 @@ def send_message(conversation_id: str, body: SendMessageIn, user: UserContext = 
 def submit(conversation_id: str, body: SubmitIn, user: UserContext = Depends(manager_only),
            assistant: RequestAssistant = Depends(get_assistant)):
     """Called by the 'Send to HR' button only. Sending twice returns the first result."""
-    return assistant.submit(user, conversation_id, body.confirm)
+    return assistant.submit(user, conversation_id, body.confirm, body.completions)
 
 
 class ConversationPatch(BaseModel):

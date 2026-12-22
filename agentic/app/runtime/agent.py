@@ -18,7 +18,7 @@ from datetime import date
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel, Field, ValidationError
 
-from app.core.exceptions import LLMUnavailableError
+from app.core.exceptions import LLMUnavailableError, NotFoundError
 from app.core.llm import clean_reply, get_agent_model
 from app.core.permissions import Role, UserContext
 from app.guardrails.access import find_assessors_by_name, visible_interviews
@@ -39,10 +39,12 @@ from app.actions.stage7 import Stage7, local
 logger = logging.getLogger(__name__)
 
 HISTORY_FOR_LLM = 10
-CHAT_ROLES = {Role.recruiter, Role.internal_evaluator, Role.assessor}
+CHAT_ROLES = {Role.recruiter, Role.internal_evaluator, Role.assessor, Role.hr}
 GREETING = "Bonjour ! Que puis-je faire pour vous ?"
 _DAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
-_CLAIMS_CARD = re.compile(r"\b(carte|proposition|cliquez|bouton|card|proposal)\b", re.IGNORECASE)
+# Also first-person claims of preparing something ("Je prépare la reprogrammation…") with no tool call.
+_CLAIMS_CARD = re.compile(r"\b(carte|proposition|cliquez|bouton|card|proposal)\b"
+                          r"|\b(?:je\s+(?:vais\s+)?|j['’]ai\s+)pr[ée]par", re.IGNORECASE)
 NUDGE = ("[Contrôle automatique] Aucune proposition n'a été préparée dans ce tour : aucune carte n'existe. "
          "Si l'utilisateur demande une modification, appelle maintenant l'outil prepare_… avec les informations "
          "connues. Sinon, réponds sans parler de carte ni de proposition.")
@@ -60,6 +62,7 @@ HTTP_TOOLS = {
                               "prepare_schedule_shortlist"},
     Role.assessor: {"prepare_declare_unavailability", "get_my_interview_kits"},
     Role.recruiter: {"list_my_recruitments", "prepare_decide_application"},
+    Role.hr: {"list_hr_queue"},  # read-only: HR validations stay on the HR pages
 }
 
 def _matches_recruitment(wanted: str, rid: str | None, title: str | None) -> bool:
@@ -156,6 +159,10 @@ class ListRecruitmentsArgs(BaseModel):
     pass
 
 
+class HrQueueArgs(BaseModel):
+    pending_only: bool = Field(False, description="True pour ne garder que ce qui attend une décision DRH")
+
+
 class MyKitsArgs(BaseModel):
     candidate: str | None = Field(None, description="Nom ou libellé du candidat, pour filtrer")
 
@@ -237,6 +244,10 @@ class ChatAgent:
                               self._list_assessors))
             tools.append(Tool("list_my_recruitments", "Liste les recrutements sur lesquels l'utilisateur travaille.",
                               ListRecruitmentsArgs, self._list_recruitments))
+        if user.role == Role.hr:
+            tools.append(Tool("list_hr_queue", "Liste les demandes de recrutement avec leur étape et ce qui attend "
+                                               "une décision DRH (demande, annonce, stratégie).", HrQueueArgs,
+                              self._hr_queue))
         if user.role == Role.assessor and self.kit_store is not None:
             tools.append(Tool("get_my_interview_kits", "Questions préparées pour mes entretiens, limitées aux "
                                                        "critères que j'évalue.", MyKitsArgs, self._my_kits))
@@ -305,6 +316,36 @@ class ChatAgent:
         out = [{"recruitment_id": r["recruitment_id"], "job_title": r["job_title"], "status": r["status"]}
                for r in self.backend.get_recruitments(user) if r["recruitment_id"] in mine]
         return {"recruitments": out}, None, f"{len(out)} recrutement(s)"
+
+    def _hr_queue(self, user: UserContext, conversation_id: str, args: HrQueueArgs):
+        out = []
+        if isinstance(self.backend, HttpBackendClient):
+            def status_of(path: str) -> str:
+                try:
+                    return self.backend._request(user, "GET", path).get("status") or "aucune"
+                except NotFoundError:
+                    return "aucune"
+            for r in self.backend._requests(user):
+                posting = strategy = "aucune"
+                if r["status"] in ("approved", "closed"):
+                    posting = status_of(f"/requests/{r['id']}/posting")
+                    strategy = status_of(f"/requests/{r['id']}/strategy")
+                waiting = [label for label, flag in (("validation de la demande", r["status"] == "submitted"),
+                                                     ("validation de l'annonce", posting == "submitted"),
+                                                     ("validation de la stratégie", strategy == "submitted"))
+                           if flag]
+                out.append({"job_title": r.get("title") or r["id"], "requested_by": (r.get("manager") or {}).get(
+                    "full_name"), "status": r["status"], "stage": r.get("stage"), "posting": posting,
+                            "strategy": strategy, "waiting_for_hr": waiting})
+        else:
+            for r in self.backend.get_recruitments(user):
+                waiting = ["validation de la demande"] if r.get("status") == "submitted" else []
+                out.append({"job_title": r.get("job_title"), "status": r.get("status"), "stage": r.get("stage"),
+                            "waiting_for_hr": waiting})
+        if args.pending_only:
+            out = [r for r in out if r["waiting_for_hr"]]
+        out = out[:20]
+        return {"requests": out, "count": len(out)}, None, f"{len(out)} demande(s)"
 
     def _my_kits(self, user: UserContext, conversation_id: str, args: MyKitsArgs):
         kits = self.kit_store.for_assessor(user, self.backend)

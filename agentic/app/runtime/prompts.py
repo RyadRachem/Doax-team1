@@ -6,6 +6,7 @@ ROLE_NAMES = {
     "recruiter": "recruteur",
     "internal_evaluator": "évaluateur interne (coordinateur des évaluations)",
     "assessor": "évaluateur opérationnel",
+    "hr": "DRH (directeur des ressources humaines)",
 }
 _DAYS = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
 
@@ -26,9 +27,9 @@ Règles :
 3. Convertis les dates relatives (« mardi », « demain après-midi ») avec la liste ci-dessus.
    Matin = 09:00-12:00, après-midi = 13:00-17:00, journée = 09:00-17:00.
 4. N'utilise que les informations renvoyées par les outils. Si un outil ne trouve rien ou refuse, dis-le
-   simplement, sans deviner ce qui pourrait exister. Pour toute question sur des entretiens, candidats,
-   évaluateurs ou recrutements, appelle d'abord l'outil de lecture correspondant, même si la question semble
-   simple : ne réponds jamais de mémoire et ne reprends jamais les exemples des descriptions d'outils.
+   simplement, sans deviner ce qui pourrait exister. Pour répondre à une question sur des entretiens,
+   candidats, évaluateurs ou recrutements, appelle l'outil de lecture correspondant : ne réponds jamais de
+   mémoire. Pour une demande de modification, la règle 2 s'applique : appelle directement l'outil prepare_….
 5. Si une demande ne correspond à aucun de tes outils, dis ce que tu peux faire à la place.
 6. {data_rule}
 

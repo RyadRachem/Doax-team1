@@ -3,6 +3,8 @@ import { loginWithEmail, logoutSession } from '../services/api.js';
 import { MOCK_USERS } from '../data/mockUsers.js';
 import { AuthContext } from './useAuth.js';
 import { demo, signIn, signOut } from '../services/agentApi.js';
+import { loadLive } from '../services/live/data.js';
+import { clearLiveState } from '../services/store.js';
 
 const STORAGE_KEY = 'recrutia_auth_user';
 
@@ -50,6 +52,12 @@ export function AuthProvider({ children }) {
     async ({ email, password, newPassword }) => {
       const authenticated = demo ? await loginWithEmail({ email, password })
         : await signIn({ email, password, newPassword });
+      if (!demo) {
+        // Live mode: every page reads backend data; load it before the first page renders.
+        await loadLive(authenticated).catch((error) => {
+          window.dispatchEvent(new CustomEvent('doxa:live-error', { detail: error?.message || String(error) }));
+        });
+      }
       persistUser(authenticated);
       return authenticated;
     },
@@ -58,6 +66,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     persistUser(null);
+    if (!demo) clearLiveState();
     await (demo ? logoutSession() : signOut());
   }, [persistUser]);
 

@@ -20,7 +20,6 @@ import DrhDashboardPage from '../pages/drh/DrhDashboardPage.jsx';
 import DrhRequestsPage from '../pages/drh/DrhRequestsPage.jsx';
 import DrhOffersPage from '../pages/drh/DrhOffersPage.jsx';
 import DrhDecisionsPage from '../pages/drh/DrhDecisionsPage.jsx';
-import DrhHistoryPage from '../pages/drh/DrhHistoryPage.jsx';
 import DrhUsersPage from '../pages/drh/DrhUsersPage.jsx';
 
 import RecruteurDashboardPage from '../pages/recruteur/RecruteurDashboardPage.jsx';
@@ -123,10 +122,6 @@ export const router = createBrowserRouter([
             }}
           />
         ),
-      },
-      {
-        path: '/historique',
-        element: <RoleRoute viewsByRole={{ [ROLES.DRH]: DrhHistoryPage }} />,
       },
       {
         path: '/utilisateurs-et-acces',

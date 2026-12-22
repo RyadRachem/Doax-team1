@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { demo } from '../../services/agentApi.js';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -39,6 +40,14 @@ export default function InternePlanningPage() {
   const [withdrawalForm, setWithdrawalForm] = useState({});
 
   async function handleGenerateProposals(interview) {
+    if (!demo) {
+      setErrorByInterview((prev) => ({
+        ...prev,
+        [interview.id]:
+          "En mode connecté, demandez le report à l'assistant IA : il propose des créneaux à partir des vraies disponibilités.",
+      }));
+      return;
+    }
     setLoadingByInterview((prev) => ({ ...prev, [interview.id]: true }));
     setErrorByInterview((prev) => ({ ...prev, [interview.id]: '' }));
 

@@ -33,18 +33,20 @@ What is already known about the request:
 What HR still needs, most important first:
 {gaps}
 
-Write ONE short, natural message that asks about the first point (you may join the second point only if it is
-closely related). Make it specific to this job and build on what the manager already said, like an experienced
-HR colleague would. Examples of the tone:
-- "Sur quoi cette personne travaillera-t-elle pendant ses trois premiers mois : un projet précis ou la maintenance
+Write ONE message that asks about ALL the points above at once, so the manager can answer everything in one go:
+- start with one short sentence (no greeting) saying you need a few details;
+- then a numbered list with exactly one question per point above, in the same order;
+- each question is short (one sentence), specific to this job and builds on what the manager already said,
+  like an experienced HR colleague would. Examples of the tone:
+  "Sur quoi cette personne travaillera-t-elle pendant ses trois premiers mois : un projet précis ou la maintenance
   de l'existant ?"
-- "Vous demandez 3 ans d'expérience. Est-ce vraiment indispensable, ou un profil junior encadré pourrait convenir ?"
+  "Vous demandez 3 ans d'expérience. Est-ce indispensable, ou un profil junior encadré pourrait convenir ?"
 
 Rules:
-- One question only, at most two sentences. No list, no greeting, no summary of the draft.
 - Never ask about something already known.
 - Never suggest technologies, tools or skills the manager has not mentioned.
-- Do not mention HR's checklist or say how many questions remain.
+- No summary of the draft. Do not mention HR's checklist or say how many questions remain.
+- End with one short line saying the manager can answer in any order, or only some of the questions.
 """
 
 LANGUAGE_NAMES = {"fr": "French", "en": "English"}

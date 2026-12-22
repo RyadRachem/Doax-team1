@@ -34,15 +34,32 @@ def run_script(client):
     return conv_id, turns
 
 
-def test_questions_follow_what_is_missing(make_client):
+def test_questions_come_several_at_once_required_first(make_client):
     client, llm = make_client(SCRIPT)
     _, turns = run_script(client)
-    asked = [t["assistant_message"] for t in turns]
-    assert asked[0] == "ASK:responsibilities"  # job known, missions are the first gap
-    assert asked[1] == "ASK:skills"
-    assert asked[2] == "ASK:skill_categories"
-    assert asked[3] == "ASK:headcount"  # team was answered in the same message, so it is skipped
-    assert all(len(set(q)) == len(q) for q in [[a for a in asked if a.startswith("ASK:")]])  # no repeats
+    first = llm.asked[0]
+    assert len(first) >= 4  # several questions in one reply
+    assert first[:4] == ["responsibilities", "skills", "headcount", "location"]  # required points first
+    keys = [k for batch in llm.asked for k in batch]
+    assert all(keys.count(k) <= 2 for k in keys)  # a point is asked at most twice
+    assert "team" not in llm.asked[-1]  # answered in an earlier message, so no longer asked
+    assert "Envoyer à la DRH" in turns[-1]["assistant_message"]
+
+
+def test_request_summary_is_never_written_in_the_chat(make_client):
+    client, _ = make_client(SCRIPT)
+    _, turns = run_script(client)
+    assert all("**" not in t["assistant_message"] for t in turns)
+    last = turns[-1]
+    assert last["can_submit"] is True and last["blocking"] == []
+    assert last["draft"]["job_title"] == "Développeur backend"  # the dialog shows the request from the draft
+
+
+def test_every_turn_says_what_still_blocks_sending(make_client):
+    client, _ = make_client([DraftUpdate(job_title="Comptable")])
+    turn = client.post(BASE, json={"message": "Je cherche un comptable"}, headers=MANAGER).json()
+    assert turn["can_submit"] is False
+    assert any("missions" in b for b in turn["blocking"])
 
 
 def test_detailed_first_message_needs_almost_no_questions(make_client):
@@ -140,3 +157,26 @@ def test_question_limit_moves_to_review(make_client):
     assert len(llm.asked) == 2
     assert turn["status"] == "ready_for_review"
     assert turn["review"]["complete"] is False  # still cannot be sent
+
+
+def test_dialog_completions_let_the_manager_send_anyway(make_client):
+    client, _ = make_client([DraftUpdate(job_title="Comptable", skills=[skill("Excel")])])
+    conv_id = client.post(BASE, json={"message": "Je cherche un comptable, Excel"},
+                          headers=MANAGER).json()["conversation_id"]
+    completions = {"responsibilities": "Tenir la comptabilité\nPréparer la clôture", "location": "Oran",
+                   "headcount": 1, "must_have_skill": "Excel"}
+    sent = client.post(f"{BASE}/{conv_id}/submit", json={"confirm": True, "completions": completions},
+                       headers=MANAGER)
+    assert sent.status_code == 200, sent.text
+    hr_view = client.get(f"/hr/hiring-requests/{sent.json()['request_id']}", headers=HR).json()
+    assert hr_view["draft"]["location"] == "Oran"
+    assert hr_view["draft"]["responsibilities"] == ["Tenir la comptabilité", "Préparer la clôture"]
+    assert hr_view["draft"]["skills"] == [{"name": "Excel", "category": "must_have", "reason": None}]
+
+
+def test_chat_never_lists_what_is_missing(make_client):
+    client, _ = make_client([DraftUpdate(job_title="Comptable")], max_questions=1)
+    conv_id = client.post(BASE, json={"message": "Un comptable"}, headers=MANAGER).json()["conversation_id"]
+    turn = client.post(f"{BASE}/{conv_id}/messages", json={"message": "je ne sais pas"}, headers=MANAGER).json()
+    assert "Il manque" not in turn["assistant_message"]
+    assert "Envoyer à la DRH" in turn["assistant_message"]

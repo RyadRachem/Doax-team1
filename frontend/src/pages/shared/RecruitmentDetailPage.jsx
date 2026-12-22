@@ -1,5 +1,5 @@
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, FileText, Users } from 'lucide-react';
+import { ArrowLeft, FileText, Users } from 'lucide-react';
 import { Card } from '../../components/Card.jsx';
 import { Button } from '../../components/Button.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
@@ -8,14 +8,14 @@ import { ForbiddenPage } from './ErrorPages.jsx';
 import { useAuth } from '../../auth/useAuth.js';
 import { ROLES } from '../../config/navConfig.js';
 import { APPLICATION_STAGES, SKILL_TIER_KEYS } from '../../config/workflow.js';
-import { getWorkflowSteps, useRecruitmentStore } from '../../services/recruitmentService.js';
+import { useRecruitmentStore } from '../../services/recruitmentService.js';
+import { displayRef, joinMeta } from '../../utils/displayRef.js';
 
 export default function RecruitmentDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { recruitments, candidates, interviews, auditHistory } = useRecruitmentStore();
-  const steps = getWorkflowSteps();
+  const { recruitments, candidates, interviews } = useRecruitmentStore();
 
   const rec = recruitments.find((r) => r.id === id);
 
@@ -51,7 +51,6 @@ export default function RecruitmentDetailPage() {
     ? candidates.filter((c) => c.recruitmentId === rec.id && assignedCandidateIds.has(c.id))
     : candidates.filter((c) => c.recruitmentId === rec.id);
   const recInterviews = assignedInterviews;
-  const recHistory = auditHistory.filter((h) => h.recruitmentId === rec.id);
 
   return (
     <div className="rc-page">
@@ -61,38 +60,17 @@ export default function RecruitmentDetailPage() {
             <Button variant="ghost" size="sm" icon={ArrowLeft} onClick={() => navigate(-1)}>
               Retour
             </Button>
-            <span className="rc-pill">{rec.id}</span>
+            <span className="rc-pill" title={rec.id}>{displayRef(rec.id)}</span>
             <StatusBadge status={rec.status} />
           </div>
           <h1>{rec.title}</h1>
           <p className="rc-page-header__subtitle">
-            {rec.department} · {rec.location} · {rec.contractType} · Acteur ayant la main :{' '}
+            {joinMeta(rec.department, rec.location, rec.contractType)}
+            {joinMeta(rec.department, rec.location, rec.contractType) ? ' · ' : ''}Acteur ayant la main :{' '}
             <strong>{rec.currentActor}</strong>
           </p>
         </div>
       </div>
-
-      <Card>
-        <h2 style={{ marginBottom: 'var(--space-4)' }}>Suivi du processus en 9 étapes</h2>
-        <div className="rc-stepper">
-          {steps.map((s) => {
-            const isDone = s.step < rec.currentStep;
-            const isCurrent = s.step === rec.currentStep;
-            return (
-              <div
-                key={s.key}
-                className={`rc-step ${isDone ? 'rc-step--done' : ''} ${isCurrent ? 'rc-step--current' : ''}`}
-              >
-                <span className="rc-step__num">
-                  Étape {s.step} {isDone ? '✓' : isCurrent ? '• En cours' : ''}
-                </span>
-                <span className="rc-step__title">{s.label}</span>
-                <span className="rc-step__actor">{s.actor}</span>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
 
       <div className="rc-split-grid">
         <Card>
@@ -142,23 +120,6 @@ export default function RecruitmentDetailPage() {
         </Card>
       </div>
 
-      <Card>
-        <h2 style={{ marginBottom: 'var(--space-3)' }}>Chronologie des actions</h2>
-        {recHistory.length === 0 ? (
-          <p className="rc-muted">Aucune action récente enregistrée sur ce dossier.</p>
-        ) : (
-          <div className="rc-stack-sm">
-            {recHistory.map((h) => (
-              <div key={h.id} className="rc-row" style={{ gap: 'var(--space-3)' }}>
-                <CheckCircle2 size={16} aria-hidden="true" />
-                <span className="rc-muted">{h.date}</span>
-                <strong>{h.actor}</strong>
-                <span>— {h.action}</span>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
     </div>
   );
 }

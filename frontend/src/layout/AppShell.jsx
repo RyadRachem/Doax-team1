@@ -10,6 +10,8 @@ import { Avatar } from '../components/Avatar.jsx';
 import { Sidebar } from './Sidebar.jsx';
 import { Header } from './Header.jsx';
 import { AiPanel } from './AiPanel.jsx';
+import { useToast } from '../components/useToast.js';
+import { reloadLive } from '../services/live/data.js';
 import './AppShell.css';
 
 const SIDEBAR_COLLAPSE_KEY = 'recrutia_sidebar_collapsed';
@@ -36,6 +38,20 @@ export function AppShell() {
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => readCollapsedState());
   const [isAiOpen, setIsAiOpen] = useState(false);
+  const { showToast } = useToast();
+
+  // Live mode: backend refusals become error toasts; an action executed by the assistant reloads the pages' data.
+  useEffect(() => {
+    if (demo) return undefined;
+    const onError = (event) => showToast({ message: event.detail || 'Le backend a refusé l’action.', tone: 'error' });
+    const onExecuted = () => { reloadLive().catch(() => {}); };
+    window.addEventListener('doxa:live-error', onError);
+    window.addEventListener('doxa:action-executed', onExecuted);
+    return () => {
+      window.removeEventListener('doxa:live-error', onError);
+      window.removeEventListener('doxa:action-executed', onExecuted);
+    };
+  }, [showToast]);
 
   useLayoutEffect(() => {
     const shouldAnimate =
@@ -205,9 +221,6 @@ export function AppShell() {
         />
 
         <main className="rc-shell__workspace">
-          {!demo && <div className="rc-small" role="note">
-            Assistant relié au service IA · Tableaux de bord et formulaires hors assistant en démonstration.
-          </div>}
           <WorkspaceWatermark />
           <div className="rc-shell__content">
             <Outlet />

@@ -64,7 +64,10 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
     app.state.backend = backend
     app.state.auth_backend = auth_backend or RoleBackend(base_url=settings.backend_base_url)
     app.state.assistant = RequestAssistant(
-        store=conversations, backend=backend, llm=llm or GroqAssistantLLM(),
+        store=conversations, backend=backend,
+        # Same native model as the chat agent: the gateway model (get_chat_model) replaces the system prompt with
+        # the stored "request_clarifier" template, so extraction came back empty and questions as raw JSON.
+        llm=llm or GroqAssistantLLM(model_factory=model_factory),
         max_questions=settings.max_questions, default_language=settings.default_language)
 
     # Orchestration: a team of agents, with the code planner as fallback (or alone if ORCHESTRATOR_MODE=code).

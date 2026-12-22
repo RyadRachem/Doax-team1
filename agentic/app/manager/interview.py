@@ -4,8 +4,9 @@ Each manager message goes through the same steps:
   1. the LLM extracts what the message says          (DraftUpdate)
   2. plain code merges it and drops invented skills   (draft.py)
   3. plain code lists what HR still needs             (validation.find_gaps)
-  4. if something is missing: the LLM asks about the most important gap, in a natural way
-     otherwise: the summary is shown, and the manager corrects it or clicks "Send to HR"
+  4. if something is missing: the LLM asks about several gaps at once (QUESTIONS_PER_TURN, required first)
+     otherwise: a short "ready" message; the request itself is shown in the "Send to HR" dialog, where the
+     manager confirms it or goes back to the conversation
 """
 
 import json
@@ -20,7 +21,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, System
 from app.core.exceptions import InvalidStateError, LLMUnavailableError
 from app.core.llm import clean_reply, get_chat_model
 from app.core.permissions import UserContext
-from app.manager.draft import DraftUpdate, drop_invented_skills, merge_update, render_summary
+from app.manager.draft import DraftUpdate, drop_invented_skills, merge_update, normalize
 from app.manager.prompts import ASK_SYSTEM, EXTRACT_SYSTEM, LANGUAGE_NAMES
 from app.manager.research import build_hr_briefing
 from app.manager.validation import build_review, find_gaps
@@ -31,14 +32,30 @@ from app.schemas.conversation import (
     ConversationStatus,
     Gap,
     Message,
+    SubmitCompletions,
     SubmitOut,
 )
-from app.schemas.recruitment import RecruitmentDraft, SubmittedRequest
+from app.schemas.recruitment import RecruitmentDraft, SkillCategory, SkillRequirement, SubmittedRequest
 from app.tools.backend_client import BackendClient
 
 logger = logging.getLogger(__name__)
 
 HISTORY_FOR_LLM = 10  # recent messages given to the model; the draft carries everything older
+QUESTIONS_PER_TURN = 5  # questions asked together in one reply (fewer only when fewer points are missing)
+
+# Backend submission checks (HttpBackendClient.submission_issues) not already covered by find_gaps.
+_COVERED_ISSUES = {"title", "responsibilities", "location", "headcount", "skill_category", "must_have_skill"}
+_ISSUE_TEXT = {
+    "reason": "le motif du recrutement", "start_date": "une date de démarrage exacte",
+    "position_allocation": "un seul lieu de travail", "skill_name": "le nom d'une compétence",
+    "duplicate_skill": "une compétence en double", "too_many_skills": "moins de compétences",
+}
+_ISSUE_GAPS = {
+    "reason": Gap(key="reason", required=True,
+                  description="why the position is needed (departure, new position, more workload, new project)"),
+    "start_date": Gap(key="start_date", required=True,
+                      description="the exact start date of the new hire, and how urgent the hiring is"),
+}
 
 GREETING = {
     "fr": "Bonjour ! Quel poste souhaitez-vous recruter ? Décrivez votre besoin avec vos mots, "
@@ -46,10 +63,56 @@ GREETING = {
     "en": "Hello! Which position do you want to hire for? Describe your need in your own words, "
           "and I'll help you complete the request before it goes to HR.",
 }
+READY = {
+    "fr": "J'ai tout ce qu'il faut pour la DRH. Cliquez sur « Envoyer à la DRH » pour relire la demande avant "
+          "l'envoi, ou continuez à la préciser ici.",
+    "en": "I have everything HR needs. Click \"Send to HR\" to review the request before it is sent, "
+          "or keep refining it here.",
+}
+NOT_READY = {
+    "fr": "Cliquez sur « Envoyer à la DRH » pour relire la demande : vous pourrez y compléter les derniers "
+          "détails avant de l'envoyer, ou continuer à la préciser ici.",
+    "en": "Click \"Send to HR\" to review the request: you can fill in the last details there before "
+          "sending it, or keep refining it here.",
+}
 SENT = {
     "fr": "Votre demande a été envoyée à la DRH (référence {ref}). Vous serez notifié de sa décision.",
     "en": "Your request was sent to HR (reference {ref}). You will be notified of their decision.",
 }
+
+
+def complete_draft(draft: RecruitmentDraft, completions: SubmitCompletions | None) -> RecruitmentDraft:
+    """Apply what the manager typed in the "Send to HR" dialog, then send unrated skills as "nice to have".
+
+    Only empty fields are filled (location may be corrected: the backend wants a single place). Nothing is
+    invented: every value comes from the conversation or from the dialog.
+    """
+    d = draft.model_copy(deep=True)
+    c = completions or SubmitCompletions()
+    text = lambda v: (v or "").strip() or None  # noqa: E731
+    if text(c.job_title) and not d.job_title:
+        d.job_title = text(c.job_title)
+    if c.reason and not d.reason:
+        d.reason = c.reason
+    if text(c.start_date):
+        d.start_date = text(c.start_date)
+    if text(c.location):
+        d.location = text(c.location)
+    if c.headcount and not d.headcount:
+        d.headcount = c.headcount
+    if text(c.responsibilities) and not d.responsibilities:
+        d.responsibilities = [line.strip() for line in c.responsibilities.splitlines() if line.strip()]
+    must = text(c.must_have_skill)
+    if must:
+        known = next((s for s in d.skills if normalize(s.name) == normalize(must)), None)
+        if known:
+            known.category = SkillCategory.must_have
+        else:
+            d.skills.append(SkillRequirement(name=must, category=SkillCategory.must_have))
+    for skill in d.skills:
+        if skill.category is None:
+            skill.category = SkillCategory.nice_to_have
+    return d
 
 
 class AssistantLLM(Protocol):
@@ -144,9 +207,11 @@ class RequestAssistant:
             if state.draft.job_title:
                 state.title = state.draft.job_title
 
-            gaps = find_gaps(state.draft, state.vague_points)
+            issues = self._submission_issues(state.draft)
+            gaps = self._with_backend_gaps(find_gaps(state.draft, state.vague_points), issues)
             review = build_review(state.draft)
-            reply = self._next_reply(state, gaps, review, history + [
+            blocking = review.missing + [_ISSUE_TEXT[i] for i in issues if i in _ISSUE_TEXT]
+            reply = self._next_reply(state, gaps, blocking, history + [
                 Message(role="manager", content=text, created_at="")])
 
             self.store.add_message(conversation_id, "assistant", reply)
@@ -154,19 +219,41 @@ class RequestAssistant:
             return AssistantTurn(
                 conversation_id=state.id, status=state.status, assistant_message=reply, draft=state.draft,
                 missing=[g for g in gaps if g.required],
-                review=review if state.status == ConversationStatus.ready_for_review else None)
+                review=review if state.status == ConversationStatus.ready_for_review else None,
+                blocking=blocking, warnings=review.warnings, can_submit=not blocking)
 
-    def _next_reply(self, state: ConversationState, gaps: list[Gap], review, history: list[Message]) -> str:
+    def _next_reply(self, state: ConversationState, gaps: list[Gap], blocking: list[str],
+                    history: list[Message]) -> str:
         if state.status == ConversationStatus.collecting:
-            askable = [g for g in gaps if self._can_ask(state, g)]
+            # Required points first, then what makes the request better; several questions in one reply.
+            askable = sorted((g for g in gaps if self._can_ask(state, g)), key=lambda g: not g.required)
             if askable and state.questions_asked < self.max_questions:
-                question = self.llm.ask(state.draft, askable[:2], history, state.language)
+                batch = askable[:QUESTIONS_PER_TURN]
+                question = self.llm.ask(state.draft, batch, history, state.language)
                 state.questions_asked += 1
-                state.asked_keys.append(askable[0].key)
+                state.asked_keys.extend(g.key for g in batch)
                 return question
             state.status = ConversationStatus.ready_for_review
-        # Ready for review: show the summary (again, after each correction).
-        return render_summary(state.draft, review, state.language)
+        # Ready for review: a short message; the request is shown in the "Send to HR" dialog, not in the chat.
+        if blocking:
+            return NOT_READY.get(state.language, NOT_READY["fr"])
+        return READY.get(state.language, READY["fr"])
+
+    def _submission_issues(self, draft: RecruitmentDraft) -> list[str]:
+        """What the real backend would still refuse (empty with backends that do not check before sending)."""
+        check = getattr(self.backend, "submission_issues", None)
+        issues = check(draft) if callable(check) else []
+        return [i for i in issues if i not in _COVERED_ISSUES]
+
+    @staticmethod
+    def _with_backend_gaps(gaps: list[Gap], issues: list[str]) -> list[Gap]:
+        """Make the backend's own requirements (reason, exact start date) required questions."""
+        out = [g.model_copy(update={"required": True}) if g.key == "reason" and "reason" in issues else g
+               for g in gaps if not (g.key == "timing" and "start_date" in issues)]  # start_date replaces it
+        for key in ("reason", "start_date"):
+            if key in issues and not any(g.key == key for g in out):
+                out.append(_ISSUE_GAPS[key])
+        return out
 
     @staticmethod
     def _can_ask(state: ConversationState, gap: Gap) -> bool:
@@ -176,7 +263,8 @@ class RequestAssistant:
 
     # ---- sending to HR ----
 
-    def submit(self, user: UserContext, conversation_id: str, confirm: bool) -> SubmitOut:
+    def submit(self, user: UserContext, conversation_id: str, confirm: bool,
+               completions: SubmitCompletions | None = None) -> SubmitOut:
         if not confirm:
             raise InvalidStateError("L'envoi doit être confirmé par le responsable.")
         with self._locks[conversation_id]:
@@ -187,6 +275,7 @@ class RequestAssistant:
                 return SubmitOut(request_id=existing.request_id, status=existing.status,
                                  review=existing.review, briefing=existing.briefing)
 
+            state.draft = complete_draft(state.draft, completions)
             review = build_review(state.draft)
             if not review.complete:
                 raise InvalidStateError("Il manque encore : " + ", ".join(review.missing) + ".")

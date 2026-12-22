@@ -227,17 +227,25 @@ class HttpBackendClient:
                      stage=r.get("stage"), filled=None, days_to_fill=None)
                 for r in self._requests(user)]
 
+    @staticmethod
+    def _preview(draft):
+        from app.roles.preview import preview_request  # local import: roles imports manager modules
+
+        data = draft.model_dump(mode="json")
+        data["reason"] = REASON_LABELS.get(data.get("reason") or "", data.get("reason"))
+        return preview_request(data)
+
+    def submission_issues(self, draft) -> list[str]:
+        """Keys of what the backend would still refuse in this draft (same check as submit_hiring_request)."""
+        return list(self._preview(draft).issues)
+
     def submit_hiring_request(self, user: UserContext, request: SubmittedRequest) -> str:
         """Create (or reuse our own unsent draft with the same title), then submit at its version.
 
         POST /requests has no idempotency key: reusing a matching draft keeps a retry from leaving a
         second draft behind.
         """
-        from app.roles.preview import preview_request  # local import: roles imports manager modules
-
-        draft = request.draft.model_dump(mode="json")
-        draft["reason"] = REASON_LABELS.get(draft.get("reason") or "", draft.get("reason"))
-        preview = preview_request(draft)
+        preview = self._preview(request.draft)
         if preview.issues:
             raise InvalidStateError("Avant l'envoi, précisez encore : "
                                     + ", ".join(ISSUE_LABELS.get(i, i) for i in preview.issues) + ".")

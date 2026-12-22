@@ -5,7 +5,6 @@ import { Button } from '../../components/Button.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
 import { EmptyState } from '../../components/EmptyState.jsx';
 import {
-  ActivityFeedCard,
   DashboardWelcome,
   KpiCard,
   PendingActionsCard,
@@ -18,7 +17,7 @@ import { useRecruitmentStore } from '../../services/recruitmentService.js';
 export default function DrhDashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { recruitments, auditHistory } = useRecruitmentStore();
+  const { recruitments } = useRecruitmentStore();
 
   const pendingRequests = recruitments.filter((r) => r.currentStep === 2 && r.status === 'waiting');
   const pendingOffers = recruitments.filter(
@@ -37,7 +36,7 @@ export default function DrhDashboardPage() {
       const days = r.pendingSince ? daysBetween(r.pendingSince) : r.daysPending || 0;
       return {
         id: `req-${r.id}`,
-        title: `${r.id} · ${r.title}`,
+        title: r.title,
         meta: `Demande de ${r.requestedBy} · En attente depuis ${days} j`,
         to: '/demandes',
         actionLabel: 'Examiner',
@@ -45,14 +44,14 @@ export default function DrhDashboardPage() {
     }),
     ...pendingOffers.map((r) => ({
       id: `off-${r.id}`,
-      title: `${r.id} · ${r.posting?.status === 'waiting' ? "Validation d'offre" : 'Validation de stratégie'}`,
+      title: `${r.title} · ${r.posting?.status === 'waiting' ? "Validation d'offre" : 'Validation de stratégie'}`,
       meta: r.posting?.status === 'waiting' ? 'Étape 3 — Annonce de recrutement' : 'Étape 4 — Stratégie & canaux de diffusion',
       to: '/offres-et-strategies',
       actionLabel: 'Approuver',
     })),
     ...pendingDecisions.map((r) => ({
       id: `dec-${r.id}`,
-      title: `${r.id} · Décision finale`,
+      title: `${r.title} · Décision finale`,
       meta: 'Étape 9 — Clôture conjointe DRH / Responsable',
       to: '/decisions-finales',
       actionLabel: 'Trancher',
@@ -138,7 +137,6 @@ export default function DrhDashboardPage() {
                 <table className="rc-table">
                   <thead>
                     <tr>
-                      <th>Dossier</th>
                       <th>Poste</th>
                       <th>Demandeur</th>
                       <th>Ancienneté</th>
@@ -149,7 +147,6 @@ export default function DrhDashboardPage() {
                   <tbody>
                     {recruitments.map((rec) => (
                       <tr key={rec.id} className="rc-table__row-hover">
-                        <td><strong>{rec.id}</strong></td>
                         <td>
                           <div>{rec.title}</div>
                           <div className="rc-muted">Étape {rec.currentStep}/9 · {rec.currentActor}</div>
@@ -191,7 +188,6 @@ export default function DrhDashboardPage() {
             emptyTitle="File DRH à jour"
             emptyDescription="Aucune validation ni décision finale en attente."
           />
-          <ActivityFeedCard events={auditHistory} limit={5} />
         </div>
       </div>
     </div>

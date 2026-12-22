@@ -1,7 +1,8 @@
 // One browser session, in memory only. Never use a demo identity for a live request.
-export const demo = import.meta.env.VITE_DEMO !== 'false';
-const authRoot = (import.meta.env.VITE_BACKEND_URL || '/doxa-backend').replace(/\/$/, '');
-const agentRoot = (import.meta.env.VITE_AGENT_URL || '/doxa-agent').replace(/\/$/, '');
+const env = import.meta.env || {}; // undefined outside Vite (node tests)
+export const demo = env.VITE_DEMO !== 'false';
+const authRoot = (env.VITE_BACKEND_URL || '/doxa-backend').replace(/\/$/, '');
+const agentRoot = (env.VITE_AGENT_URL || '/doxa-agent').replace(/\/$/, '');
 const roles = {manager:'responsable', hr:'drh', recruiter:'recruteur',
   internal_evaluator:'evaluateur_interne', assessor:'evaluateur_operationnel'};
 let session;
@@ -71,6 +72,39 @@ async function renew(old) {
     }).finally(()=>{ if (session === old) refreshing = undefined; });
   }
   return refreshing;
+}
+
+/** True once a live (backend) session exists. */
+export function hasSession() {
+  return Boolean(session);
+}
+
+/**
+ * Authenticated call to the Doxa backend (same session as the agent). Reads retry once after a token
+ * refresh; writes never repeat automatically. Returns parsed JSON, or null for 204.
+ */
+export async function backend(path, {method = 'GET', body, headers = {}, signal} = {}) {
+  const current = session;
+  if (demo || !current || !path.startsWith('/')) throw new Error('Connexion requise.');
+  const send = () => fetch(authRoot + path, {
+    method, redirect: 'error', cache: 'no-store', signal: signal || AbortSignal.timeout(30000),
+    headers: {Authorization: 'Bearer ' + current.access_token,
+      ...(body !== undefined && {'Content-Type': 'application/json'}), ...headers},
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const token = current.access_token;
+  let response = await send();
+  if (response.status === 401 && session === current) {
+    if (token === current.access_token) await renew(current);
+    if (method !== 'GET') throw new Error('Session renouvelée. Vérifiez l’état avant de réessayer.');
+    if (session === current) response = await send();
+  }
+  if (!response.ok) {
+    const error = await failure(response).catch(e => e);
+    error.status = response.status;
+    throw error;
+  }
+  return response.status === 204 ? null : response.json();
 }
 
 export async function agent(path, body, {signal, progress} = {}) {

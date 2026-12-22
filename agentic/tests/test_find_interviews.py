@@ -64,4 +64,29 @@ def test_tool_descriptions_carry_no_example_names():
     for bait in ("ex. Mehdi", "évite Mehdi", "ex. Candidat", "ex. Développeur", "ex. APP-", "ex. Architecture"):
         assert bait not in source
     prompt = build_system_prompt("internal_evaluator", __import__("datetime").date(2026, 12, 22), [])
-    assert "appelle d'abord l'outil de lecture" in prompt
+    assert "appelle l'outil de lecture correspondant" in prompt
+
+
+def test_claim_of_preparing_without_a_tool_call_triggers_the_check():
+    """The model wrote "Je prépare la reprogrammation…" without calling prepare_…; the nudge must catch it."""
+    from app.runtime.agent import _CLAIMS_CARD
+    for claim in ("Je prépare la reprogrammation de ses entretiens.", "Je vais préparer les rappels.",
+                  "J'ai préparé les rappels.", "Cliquez sur « Confirmer »."):
+        assert _CLAIMS_CARD.search(claim), claim
+    for plain in ("Préparation : apporter un portfolio.", "Voici les entretiens prévus.",
+                  "Brahim Saïdi maîtrise les bases de données."):
+        assert not _CLAIMS_CARD.search(plain), plain
+
+
+def test_prompt_sends_change_requests_straight_to_prepare_tools():
+    prompt = build_system_prompt("internal_evaluator", __import__("datetime").date(2026, 12, 22), [])
+    assert "Pour une demande de modification, la règle 2 s'applique" in prompt
+
+
+def test_manager_assistant_uses_the_native_model_not_the_gateway_template():
+    """get_chat_model sends everything under the stored request_clarifier prompt, which overrides the
+    assistant's extraction instructions (empty drafts, raw JSON replies)."""
+    from app import main
+    source = inspect.getsource(main.create_app)
+    assert "GroqAssistantLLM(model_factory=model_factory)" in source
+    assert source.index("model_factory = ") < source.index("GroqAssistantLLM(model_factory=model_factory)")

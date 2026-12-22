@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, Send, Plus } from 'lucide-react';
+import { X, Send, Plus, ArrowUp } from 'lucide-react';
 import { agent } from '../../services/agentApi.js';
 import './agent.css';
 
@@ -51,26 +51,10 @@ function Proposal({ card, decide, busy, inspect }) {
   </article>;
 }
 
-function ManagerDraft({ state, busy, submit }) {
-  const d = state.draft;
-  return <article>
-    <strong>{d.job_title || 'Demande de recrutement'}</strong>
-    <p>{[d.department,d.location,d.headcount && d.headcount+' poste(s)',d.start_date,d.urgency,d.reason].filter(Boolean).join(' · ')}</p>
-    <p>{d.responsibilities.join('\n')}</p>
-    {d.skills.map((s,i)=><div key={i}>{s.name} · {s.category || 'à préciser'} {s.reason}</div>)}
-    <p>{[d.experience,d.team_context,d.mentoring_available != null && (d.mentoring_available?'Mentorat disponible':'Sans mentorat')].filter(Boolean).join('\n')}</p>
-    {state.review?.warnings?.map((w,i)=><p className="ag-warning" key={i}>{w}</p>)}
-    {state.status === 'submitted' && <p>Demande transmise · {state.submitted_request_id}</p>}
-    {state.status === 'ready_for_review' && state.review?.complete !== false &&
-      <button className="ag-primary" disabled={busy} onClick={submit}>Confirmer et envoyer à la DRH</button>}
-  </article>;
-}
-
 export function AgentWorkspace({role,onClose}) {
   const manager = role === 'responsable';
-  const hr = role === 'drh';
   const base = manager ? '/manager/request-assistant/conversations' : '/assistant/conversations';
-  const [mode,setMode] = useState(hr ? 'hr':'chat');
+  const [mode,setMode] = useState('chat');
   const [history,setHistory] = useState([]);
   const [id,setId] = useState('');
   const [messages,setMessages] = useState([]);
@@ -91,10 +75,10 @@ export function AgentWorkspace({role,onClose}) {
     const init = new AbortController();
     const read = path=>agent(path,undefined,{signal:init.signal});
     read('/health').then(setHealth).catch(()=>{});
-    read(hr ? '/hr/hiring-requests':base).then(hr ? setRows:setHistory)
+    read(base).then(setHistory)
       .catch(e=>{if (!init.signal.aborted) setError(e.message);});
     return ()=>{init.abort();active.current?.abort();};
-  },[base,hr]);
+  },[base]);
 
   useEffect(()=>{
     if(log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -173,11 +157,12 @@ export function AgentWorkspace({role,onClose}) {
     });
   }
 
-  function submit() {
+  function submit(completions) {
     perform(async call=>{
-      const result = await call(base+'/'+segment(id)+'/submit',{confirm:true});
+      const result = await call(base+'/'+segment(id)+'/submit',{confirm:true,...(completions && {completions})});
+      // The confirmation banner says it was sent; the request itself was shown in the dialog.
       setState(prev=>({...prev,status:'submitted',submitted_request_id:result.request_id}));
-      setMessages(prev=>[...prev,{content:result.review.summary}]);
+      window.dispatchEvent(new CustomEvent('doxa:action-executed'));  // refresh "Mes demandes"
     });
   }
 
@@ -190,12 +175,14 @@ export function AgentWorkspace({role,onClose}) {
     });
   }
 
+  if (manager) return <ManagerChat {...{id,mode,messages,state,busy,stage,error,text,setText,reopen,reset,send,submit,log}}/>;
+
   return <div className="ag-space">
-    <header><strong>{manager?'Demande de recrutement':hr?'Demandes à examiner':'Assistant Recrulia'}</strong>
+    <header><strong>{manager?'Demande de recrutement':'Assistant Recrulia'}</strong>
       {onClose && <button aria-label="Fermer" onClick={onClose}><X size={17}/></button>}</header>
     <small>{health ? (health.backend_mode==='mock'?'Agent · données de démonstration':'Agent · mode HTTP'):'Agent · connexion à vérifier'}
-      {health && !health.llm_configured && !hr && ' · Modèle IA non configuré'}</small>
-    {!hr && <div className="ag-actions">
+      {health && !health.llm_configured && ' · Modèle IA non configuré'}</small>
+    <div className="ag-actions">
       <select disabled={busy} aria-label="Conversation" value={mode==='chat'?id:''} onChange={e=>reopen(e.target.value)}>
         <option value="">Conversations</option>
         {history.map(h=><option key={h.id} value={h.id}>{h.title}</option>)}
@@ -207,11 +194,8 @@ export function AgentWorkspace({role,onClose}) {
       {role==='evaluateur_operationnel' && health?.backend_mode==='mock' && <button disabled={busy} onClick={()=>perform(async call=>{
         const data=await call('/assessor/interview-kits'); reset('kits'); setKits(data);
       })}>Mes questions</button>}
-    </div>}
+    </div>
     <div className="ag-log" ref={log} aria-live="polite">
-      {hr && !rows.length && !error && <p>Aucune demande disponible.</p>}
-      {hr && rows.map(r=><article key={r.request_id}><strong>{r.draft.job_title} · {r.status}</strong>
-        <p>{r.review.summary}</p><p>{[...r.review.missing,...r.review.warnings,...r.briefing.highlights].join('\n')}</p></article>)}
       {mode==='chat' && !messages.length && <p>Décrivez votre besoin. Vérifiez les propositions avant de les confirmer.</p>}
       {mode==='plan' && !messages.length && <p>Indiquez le poste pour préparer le planning des candidats présélectionnés. Vous pourrez le vérifier avant de confirmer.</p>}
       {mode==='kits' && !kits.length && <p>Aucun kit disponible.</p>}
@@ -220,7 +204,6 @@ export function AgentWorkspace({role,onClose}) {
         {m.steps?.map((s,j)=><small key={j}>{s.title || s.tool} · {s.status} · {s.summary}</small>)}
         <Evidence rows={m.evidence}/></div>)}
       {mode==='search' && <Evidence rows={rows}/>}
-      {manager && state && <ManagerDraft state={state} busy={busy} submit={submit}/>}
       {cards.map(c=><Proposal key={c.action_id} card={c} busy={busy} decide={decide} inspect={inspect}/>)}
       {kits.map(k=><article key={k.interview_id || k.application_id}><strong>{k.candidate_label} · {k.slot}</strong>
         <p>{k.summary}</p>{k.questions.map((q,i)=><section key={i}><b>{q.criterion}</b>
@@ -229,7 +212,7 @@ export function AgentWorkspace({role,onClose}) {
       {error && <p role="alert" className="ag-warning">{error}</p>}
       {error && mode==='chat' && id && <button disabled={busy} onClick={()=>reopen(id)}>Recharger la conversation</button>}
     </div>
-    {!hr && mode!=='kits' && state?.status!=='submitted' && <form onSubmit={send}>
+    {mode!=='kits' && state?.status!=='submitted' && <form onSubmit={send}>
       {mode==='search' && <input required placeholder="Référence de la demande" aria-label="Référence de la demande"
         value={request} disabled={busy} onChange={e=>setRequest(e.target.value)}/>}
       <textarea aria-label="Votre message" placeholder={mode==='plan'?'Poste ou référence à planifier':mode==='search'?'Compétences recherchées':'Votre message…'}
@@ -239,5 +222,170 @@ export function AgentWorkspace({role,onClose}) {
         }}/>
       <button className="ag-primary" disabled={busy || !text.trim()} aria-label="Envoyer"><Send size={17}/></button>
     </form>}
+  </div>;
+}
+
+const URGENCY = {low:'faible', medium:'normale', high:'haute'};
+const REASONS = [['departure','Départ'],['new_position','Création de poste'],['workload','Surcroît d’activité'],
+  ['new_initiative','Nouveau projet']];
+const REASON = Object.fromEntries(REASONS);
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MANY_PLACES = /[,;/+]|\b(?:and|et|or|ou)\b/i;
+const list = items => items.length < 2 ? items.join('') : items.slice(0,-1).join(', ')+' et '+items.at(-1);
+
+/** What the backend refuses to receive empty (its own submit check): asked in the dialog, not in the chat. */
+function neededFields(d) {
+  return {
+    job_title: !d.job_title,
+    reason: !d.reason,
+    start_date: !ISO_DAY.test(d.start_date || ''),
+    location: !d.location || MANY_PLACES.test(d.location),
+    headcount: !d.headcount,
+    responsibilities: !d.responsibilities?.length,
+    must_have_skill: !d.skills?.some(s=>s.category==='must_have'),
+  };
+}
+
+/** The paragraph the DRH will receive, built only from the draft and what the manager typed in the dialog. */
+function requestParagraph(d, extra) {
+  const v = (key, fallback) => (extra[key] ?? '').toString().trim() || fallback;
+  const title = d.job_title || v('job_title','[poste]');
+  const count = d.headcount || Number(v('headcount',0)) || null;
+  const place = v('location', d.location || '[lieu]');
+  const rawStart = v('start_date', d.start_date || '[date de début]');
+  const start = ISO_DAY.test(rawStart)
+    ? new Date(rawStart+'T00:00:00Z').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
+    : rawStart;
+  const missions = d.responsibilities?.length ? d.responsibilities
+    : v('responsibilities','').split('\n').map(x=>x.trim()).filter(Boolean);
+  const skills = (d.skills || []).map(s=>({...s, category: s.category || 'nice_to_have'}));
+  const must = v('must_have_skill','');
+  if (must) {
+    const known = skills.find(s=>s.name.toLowerCase()===must.toLowerCase());
+    if (known) known.category = 'must_have'; else skills.push({name:must, category:'must_have'});
+  }
+  const by = c => skills.filter(s=>s.category===c).map(s=>s.name);
+  const parts = [
+    `Nous souhaitons recruter ${count ? `${count} ` : ''}${title} à ${place}, avec une prise de poste le ${start}`
+      + (d.urgency ? ` (urgence ${URGENCY[d.urgency]})` : '') + '.',
+    `Motif : ${REASON[d.reason] || REASON[extra.reason] || '[motif]'}.`,
+    missions.length ? `Missions : ${missions.join(' ; ')}.` : 'Missions : [à préciser].',
+  ];
+  if (by('must_have').length) parts.push(`Compétences indispensables : ${list(by('must_have'))}.`);
+  if (by('nice_to_have').length) parts.push(`Compétences souhaitables : ${list(by('nice_to_have'))}.`);
+  if (by('learnable').length) parts.push(`Compétences pouvant s’acquérir après l’embauche : ${list(by('learnable'))}.`);
+  if (d.experience) parts.push(`Expérience attendue : ${d.experience}.`);
+  if (d.team_context) parts.push(`Équipe : ${d.team_context}.`);
+  if (d.mentoring_available != null) parts.push(d.mentoring_available ? 'Un encadrement est prévu.' : 'Pas d’encadrement prévu.');
+  return parts.join(' ');
+}
+
+/** Manager request assistant: centered conversation, actions after each reply, "send to DRH" dialog. */
+function ManagerChat({id,mode,messages,state,busy,stage,error,text,setText,reopen,reset,send,submit,log}) {
+  const [review,setReview] = useState(false);
+  const [extra,setExtra] = useState({});
+  const input = useRef(null);
+  const dialog = useRef(null);
+  const submitted = state?.status === 'submitted';
+  // While a turn is running, `text` still holds the message being sent: show it right away.
+  const pending = busy && mode === 'chat' ? text.trim() : '';
+  const empty = !messages.length && !state && !pending;
+  const showActions = Boolean(state) && !busy && !submitted && messages.length > 0;
+  const draft = state?.draft || {};
+  const need = neededFields(draft);
+  const set = key => e => setExtra(prev=>({...prev,[key]:e.target.value}));
+
+  useEffect(()=>{ if (review) dialog.current?.focus(); },[review]);
+
+  function open() {
+    setExtra({location: MANY_PLACES.test(draft.location || '') ? '' : undefined});
+    setReview(true);
+  }
+
+  function keepTalking() {
+    setReview(false);
+    setTimeout(()=>input.current?.focus(),0);
+  }
+
+  function confirm(event) {
+    event.preventDefault();
+    const completions = {};
+    for (const [key, needed] of Object.entries(need)) {
+      const value = (extra[key] ?? '').toString().trim();
+      if (needed && value) completions[key] = key === 'headcount' ? Number(value) : value;
+    }
+    setReview(false);
+    submit(Object.keys(completions).length ? completions : undefined);
+  }
+
+  const skillNames = (draft.skills || []).map(s=>s.name);
+  return <div className="ag-mgr">
+    <div className={`ag-mgr__log${empty ? ' ag-mgr__log--empty' : ''}`} ref={log} aria-live="polite">
+      {empty && <div className="ag-mgr__empty">
+        <h1>Créer une nouvelle demande ?</h1>
+        <p>Décrivez le poste à pourvoir. L’assistant prépare la demande, vous la vérifiez avant l’envoi à la DRH.</p>
+      </div>}
+      {messages.map((m,i)=><div key={i} className={['manager','user'].includes(m.role)?'ag-mgr__msg ag-mgr__msg--user':'ag-mgr__msg'}>
+        {m.content}
+      </div>)}
+      {pending && <div className="ag-mgr__msg ag-mgr__msg--user">{pending}</div>}
+      {busy && <div className="ag-mgr__typing" role="status" aria-label={stage}><span/><span/><span/></div>}
+      {showActions && <div className="ag-mgr__actions">
+        <button type="button" className="ag-mgr__btn ag-mgr__btn--primary" onClick={open}>
+          <Send size={15}/> Envoyer à la DRH</button>
+        <button type="button" className="ag-mgr__btn" onClick={keepTalking}>Continuer à préciser</button>
+      </div>}
+      {submitted && !busy && <div className="ag-mgr__done">
+        <span>Demande envoyée à la DRH. Vous la retrouvez dans « Mes demandes ».</span>
+        <button type="button" className="ag-mgr__btn" onClick={()=>reset('chat')}>Nouvelle demande</button>
+      </div>}
+      {error && <p role="alert" className="ag-warning">{error}</p>}
+      {error && id && <button className="ag-mgr__btn" disabled={busy} onClick={()=>reopen(id)}>Recharger la conversation</button>}
+    </div>
+    <form className="ag-mgr__composer" onSubmit={send}>
+      <textarea ref={input} rows={1} aria-label="Votre message"
+        placeholder={submitted ? 'Demande envoyée à la DRH' : 'Décrivez votre besoin…'}
+        value={pending ? '' : text} disabled={busy || submitted} maxLength={2000}
+        onChange={e=>setText(e.target.value)} onKeyDown={e=>{
+          if(e.key==='Enter' && !e.shiftKey && !e.nativeEvent.isComposing){e.preventDefault();e.currentTarget.form.requestSubmit();}
+        }}/>
+      <button className="ag-mgr__send" disabled={busy || submitted || !text.trim()} aria-label="Envoyer"><ArrowUp size={18}/></button>
+    </form>
+
+    {review && state && <div className="ag-mgr__overlay" onClick={keepTalking}>
+      <form className="ag-mgr__dialog" role="dialog" aria-modal="true" aria-labelledby="ag-mgr-dialog-title"
+        tabIndex={-1} ref={dialog} onClick={e=>e.stopPropagation()} onSubmit={confirm}
+        onKeyDown={e=>{ if (e.key==='Escape') keepTalking(); }}>
+        <header>
+          <h2 id="ag-mgr-dialog-title">Demande à envoyer à la DRH</h2>
+          <button type="button" aria-label="Fermer" onClick={keepTalking}><X size={18}/></button>
+        </header>
+        <div className="ag-mgr__dialog-body">
+          <p className="ag-mgr__paragraph">{requestParagraph(draft, extra)}</p>
+          {Object.values(need).some(Boolean) && <div className="ag-mgr__fields">
+            {need.job_title && <label>Intitulé du poste<input required value={extra.job_title||''} onChange={set('job_title')}/></label>}
+            {need.reason && <label>Motif<select required value={extra.reason||''} onChange={set('reason')}>
+              <option value="" disabled>Choisir…</option>
+              {REASONS.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></label>}
+            {need.start_date && <label>Date de début<input type="date" required value={extra.start_date||''} onChange={set('start_date')}/></label>}
+            {need.location && <label>Lieu (une seule ville)<input required value={extra.location||''} onChange={set('location')}
+              placeholder={draft.location || ''}/></label>}
+            {need.headcount && <label>Nombre de postes<input type="number" min={1} max={10000} required
+              value={extra.headcount||''} onChange={set('headcount')}/></label>}
+            {need.must_have_skill && <label>Compétence indispensable
+              {skillNames.length ? <select required value={extra.must_have_skill||''} onChange={set('must_have_skill')}>
+                <option value="" disabled>Choisir…</option>
+                {skillNames.map(n=><option key={n} value={n}>{n}</option>)}</select>
+              : <input required value={extra.must_have_skill||''} onChange={set('must_have_skill')}/>}</label>}
+            {need.responsibilities && <label className="ag-mgr__wide">Missions (une par ligne)
+              <textarea required rows={3} value={extra.responsibilities||''} onChange={set('responsibilities')}/></label>}
+          </div>}
+        </div>
+        <footer>
+          <button type="button" className="ag-mgr__btn" onClick={keepTalking}>Ne pas envoyer</button>
+          <button type="submit" className="ag-mgr__btn ag-mgr__btn--primary" disabled={busy}>Envoyer</button>
+        </footer>
+      </form>
+    </div>}
   </div>;
 }

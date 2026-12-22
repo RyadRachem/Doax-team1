@@ -13,6 +13,7 @@ import {
 } from '../data/mockRecruitmentData.js';
 import { MOCK_USERS } from '../data/mockUsers.js';
 import { PERMISSIONS, ROLE_LABELS, canRole } from '../config/workflow.js';
+import { demo } from './agentApi.js';
 
 const STORAGE_KEY = 'recrutia_workflow_state_v3';
 const listeners = new Set();
@@ -25,7 +26,16 @@ export class WorkflowError extends Error {
   }
 }
 
+function emptyState() {
+  return {
+    recruitments: [], candidates: [], interviews: [], evaluations: [], availabilities: [], emailLogs: [],
+    auditHistory: [], delegations: [], assignments: [], comments: [], users: [],
+  };
+}
+
 function createInitialState() {
+  // Live mode: nothing from the demo seed. Everything comes from the backend (services/live).
+  if (!demo) return emptyState();
   return {
     recruitments: structuredClone(INITIAL_RECRUITMENTS),
     candidates: structuredClone(INITIAL_CANDIDATES),
@@ -42,6 +52,7 @@ function createInitialState() {
 }
 
 function loadPersistedState() {
+  if (!demo) return emptyState();
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return createInitialState();
@@ -65,6 +76,7 @@ export function getState() {
 }
 
 export function persistState() {
+  if (!demo) return; // live data is never cached in the browser
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -109,6 +121,19 @@ function notify() {
   for (const listener of listeners) {
     listener(cachedSnapshot);
   }
+}
+
+/** Live mode: replace collections with data loaded from the backend, then re-render. */
+export function setLiveState(next) {
+  Object.keys(emptyState()).forEach((key) => {
+    if (Array.isArray(next[key])) state[key] = next[key];
+  });
+  notify();
+}
+
+/** Live mode: clear everything (logout). */
+export function clearLiveState() {
+  setLiveState(emptyState());
 }
 
 export function getWorkflowSnapshot() {

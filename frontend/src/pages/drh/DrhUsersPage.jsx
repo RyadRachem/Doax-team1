@@ -8,9 +8,83 @@ import { useToast } from '../../components/useToast.js';
 import { useAuth } from '../../auth/useAuth.js';
 import {
   createDelegation,
+  createUserAccount,
   revokeDelegation,
+  setUserActive,
   useRecruitmentStore,
 } from '../../services/recruitmentService.js';
+import { demo } from '../../services/agentApi.js';
+
+const ACCOUNT_ROLES = [
+  { value: 'manager', label: 'Responsable' },
+  { value: 'recruiter', label: 'Recruteur' },
+  { value: 'internal_evaluator', label: 'Évaluateur interne' },
+  { value: 'assessor', label: 'Évaluateur opérationnel' },
+  { value: 'hr', label: 'DRH' },
+];
+
+/** Live mode: accounts are created in the backend (POST /users); the person changes the password at first login. */
+function CreateAccountCard() {
+  const { showToast } = useToast();
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('recruiter');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [created, setCreated] = useState(null);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!fullName.trim() || !email.trim()) {
+      showToast({ message: 'Renseignez le nom et l’e-mail.', tone: 'error' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const out = await createUserAccount({ fullName: fullName.trim(), email: email.trim(), role, temporaryPassword: password || undefined });
+      setCreated({ email: out?.user?.email || out?.email || email.trim(), password: out?.temporary_password || password });
+      showToast({ message: `Compte créé pour ${fullName.trim()}. Mot de passe à changer à la première connexion.`, tone: 'success' });
+      setFullName(''); setEmail(''); setPassword('');
+    } catch {
+      // the backend's message is already shown as an error toast
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card>
+      <h2 style={{ marginBottom: 'var(--space-4)' }}>Créer un compte</h2>
+      <form className="rc-stack" onSubmit={handleSubmit}>
+        <FormField id="acc-name" label="Nom complet" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+        <FormField id="acc-email" label="E-mail professionnel" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <FormField id="acc-role" label="Rôle">
+          <select id="acc-role" className="rc-field__input" value={role} onChange={(e) => setRole(e.target.value)}>
+            {ACCOUNT_ROLES.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+          </select>
+        </FormField>
+        <FormField
+          id="acc-password"
+          label="Mot de passe temporaire (10 caractères minimum, vide = généré)"
+          type="text"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <Button type="submit" variant="primary" icon={UserPlus} disabled={busy}>
+          {busy ? 'Création…' : 'Créer le compte'}
+        </Button>
+      </form>
+      {created ? (
+        <div className="rc-alert rc-alert--info" role="status" style={{ marginTop: 'var(--space-4)' }}>
+          <span>
+            Identifiants à transmettre : <strong>{created.email}</strong> · mot de passe temporaire{' '}
+            <strong>{created.password}</strong> (à changer à la première connexion).
+          </span>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
 
 export default function DrhUsersPage() {
   const { user } = useAuth();
@@ -73,7 +147,18 @@ export default function DrhUsersPage() {
                     </td>
                     <td><span className="rc-pill">{u.jobTitle}</span></td>
                     <td>{u.department}</td>
-                    <td><StatusBadge status="accepted" label="Actif" /></td>
+                    <td>
+                      <StatusBadge status={u.active === false ? 'closed' : 'accepted'} label={u.active === false ? 'Désactivé' : 'Actif'} />
+                      {!demo && u.id !== user?.id ? (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setUserActive({ userId: u.id, version: u.version, active: u.active === false }).catch(() => {})}
+                        >
+                          {u.active === false ? 'Réactiver' : 'Désactiver'}
+                        </Button>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -81,7 +166,9 @@ export default function DrhUsersPage() {
           </div>
         </Card>
 
-        <Card>
+        {!demo ? <CreateAccountCard /> : null}
+
+        {demo ? <Card>
           <h2 style={{ marginBottom: 'var(--space-4)' }}>Délégations temporaires</h2>
           <form className="rc-stack" onSubmit={handleCreateDelegation}>
             <FormField id="del-to" label="Bénéficiaire">
@@ -165,7 +252,7 @@ export default function DrhUsersPage() {
               );
             })}
           </div>
-        </Card>
+        </Card> : null}
       </div>
     </div>
   );

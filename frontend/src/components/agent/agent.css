@@ -1,0 +1,26 @@
+.rc-ai-panel.live-panel { width:min(440px,calc(100vw - 32px)); height:min(680px,calc(100dvh - 116px)); }
+.ag-space { display:flex; flex-direction:column; min-height:0; height:min(72dvh,780px); max-width:860px; margin:auto; background:var(--surface,#fff); color:var(--navy-900); border:1px solid var(--border); border-radius:16px; overflow:hidden; font-size:14px; line-height:1.5; }
+.live-panel .ag-space { width:100%; height:100%; border:0; }
+.ag-space header,.ag-actions,.ag-space form { display:flex; align-items:center; gap:8px; padding:12px 16px; flex-wrap:wrap; }
+.ag-space header { background:var(--navy-900); color:white; justify-content:space-between; min-height:54px; }
+.ag-space small { display:block; font-size:12px; line-height:1.5; margin-top:5px; color:#525775; }
+.ag-space > small { padding:4px 16px 0; }
+.ag-space button,.ag-space select,.ag-space textarea,.ag-space input { color:inherit; font:inherit; border:1px solid var(--border); border-radius:10px; background:white; padding:8px 10px; min-width:0; max-width:100%; }
+.ag-space button { display:inline-flex; align-items:center; justify-content:center; gap:4px; cursor:pointer; }
+.ag-space button:hover:not(:disabled) { box-shadow:0 0 0 2px #7874d7; }
+.ag-space button:disabled { opacity:.55; cursor:wait; }
+.ag-space header button { background:transparent; border:none; }
+.ag-space .ag-primary { background:var(--navy-900); color:white; }
+.ag-space select,.ag-space textarea { flex:1; }
+.ag-space textarea { resize:vertical; min-height:46px; max-height:120px; }
+.ag-space input { width:100%; }
+.ag-space form { border-top:1px solid var(--border); }
+.ag-log { flex:1; overflow:auto; padding:14px; background:#f5f6fb; overflow-wrap:anywhere; }
+.ag-log p { margin:6px 0; }
+.ag-log article,.ag-user,.ag-bot { border-radius:12px; padding:12px; margin-bottom:12px; background:white; white-space:pre-wrap; }
+.ag-user { margin-left:12%; background:#e3e4ff; }
+.ag-log article { border:1px solid #d3d7ed; }
+.ag-log section { padding:9px 0; border-top:1px solid #e6e7ee; }
+.ag-log blockquote { margin:8px 0; padding-left:10px; border-left:3px solid #7874d7; }
+.ag-log .ag-actions { padding:8px 0 0; justify-content:flex-end; }
+.ag-warning { padding:10px; background:#fff3dd; color:#763f11; border-radius:8px; }

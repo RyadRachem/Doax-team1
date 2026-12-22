@@ -9,7 +9,15 @@ import { ConfirmationMessageCard } from '../../layout/AiPanel.jsx';
 import '../../layout/AiPanel.css';
 import './ResponsableAssistantPage.css';
 
+import { demo } from '../../services/agentApi.js';
+import { AgentWorkspace } from '../../components/agent/AgentWorkspace.jsx';
+
 export default function ResponsableAssistantPage() {
+  const { user } = useAuth();
+  return demo ? <DemoAssistant /> : <AgentWorkspace key={user.id} role={user.role} />;
+}
+
+function DemoAssistant() {
   const { user } = useAuth();
   const roleMeta = getRoleMeta(user?.role);
 

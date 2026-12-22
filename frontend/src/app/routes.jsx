@@ -48,6 +48,10 @@ export const router = createBrowserRouter([
     element: <LoginPage />,
   },
   {
+    path: '/entretien/confirmer/:token',
+    element: <CandidateRsvpPage />,
+  },
+  {
     path: '/rsvp/:token',
     element: <CandidateRsvpPage />,
   },

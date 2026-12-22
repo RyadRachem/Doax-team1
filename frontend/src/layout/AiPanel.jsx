@@ -371,7 +371,28 @@ function ChatbotLauncherIcon() {
   );
 }
 
-export function AiPanel({ isOpen, onToggle, onClose }) {
+import { demo } from '../services/agentApi.js';
+import { AgentWorkspace } from '../components/agent/AgentWorkspace.jsx';
+
+export function AiPanel(props) {
+  const { user } = useAuth();
+  const [opened, setOpened] = useState(false);
+  useEffect(() => { if (props.isOpen) setOpened(true); }, [props.isOpen]);
+  if (demo) return <DemoPanel {...props} />;
+  if (!getRoleMeta(user?.role)?.hasAiPanel) return null;
+  const { isOpen, onToggle, onClose } = props;
+  return <>
+    {isOpen && <div className="rc-ai-backdrop" onClick={onClose} aria-hidden="true" />}
+    <aside id="rc-ai-panel" className="rc-ai-panel live-panel" style={isOpen ? undefined : {display:'none'}}
+      aria-label="Assistant Recrulia" onKeyDown={event => { if (event.key === 'Escape') onClose(); }}>
+      {(opened || isOpen) && <AgentWorkspace key={user.id} role={user.role} onClose={onClose} />}
+    </aside>
+    <button type="button" className="rc-ai-launcher" aria-expanded={isOpen} aria-controls="rc-ai-panel"
+      aria-label="Assistant Recrulia" onClick={onToggle}><ChatbotLauncherIcon /></button>
+  </>;
+}
+
+function DemoPanel({ isOpen, onToggle, onClose }) {
   const { user } = useAuth();
   const { showToast } = useToast();
   const roleMeta = getRoleMeta(user?.role);

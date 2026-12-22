@@ -24,7 +24,7 @@ import { Avatar } from '../components/Avatar.jsx';
 import { useToast } from '../components/useToast.js';
 import './Sidebar.css';
 
-const IS_DEMO_MODE = true;
+import { demo as IS_DEMO_MODE } from '../services/agentApi.js';
 const DEMO_USERS = getDemoUsers();
 
 export function Sidebar({ isMobileOpen, isCollapsed = false, onToggleCollapse, onCloseMobile }) {

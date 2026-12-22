@@ -21,6 +21,12 @@ still decides who may do what. The client is `agentic/app/tools/backend_http.py`
    ```
    Then start the agentic app on port 8001.
 
+3. Frontend (`frontend/`, needs Node.js LTS): `npm ci`, then create `frontend/.env.local` with `VITE_DEMO=false`
+   and run `npm run dev` (port 5173). Vite proxies `/doxa-agent` to port 8001 and `/doxa-backend` to port 8000,
+   so no CORS setting is needed locally. Set `PUBLIC_APP_URL=http://localhost:5173` in `backend/.env` so the
+   links in candidate e-mails open the frontend (`/entretien/confirmer/<token>`).
+   Details: [frontend/AGENT_INTEGRATION.md](../frontend/AGENT_INTEGRATION.md).
+
 ## What the agent can do in HTTP mode
 
 The agent only offers tools that the backend can serve for that role:
@@ -82,6 +88,13 @@ Done in `backendfadoua` (commit 5ab8f0f) and now used: application listing, shor
 7. **Demo seed gaps**: the evaluation demo request has no grid, and the demo recruiter has no assignment. A request at stage 6 with an assigned recruiter is needed to demo decisions live.
 
 ## Tests
+
+- Frontend → agent → backend, checked live on 2026-12-22 through the Vite proxy: login and role mapping for
+  every role, assistant history, first turn (JSON), follow-up turn (SSE stream), reopening a conversation,
+  confirming an action (a second click changes nothing), manager draft, HR request list, and the candidate
+  confirmation link.
+- `agentic/tests/test_find_interviews.py`: interview search by recruitment, and no example values in tool
+  descriptions (the model once copied them into an answer instead of calling the tool).
 
 - `agentic/tests/backend/test_http_contract.py` checks every request body and every response fixture against the backend's own Pydantic schemas. No database is needed.
 - `agentic/tests/test_stage7.py` covers replanning, replacement and the approval hash.

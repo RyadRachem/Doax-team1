@@ -62,14 +62,22 @@ HTTP_TOOLS = {
     Role.recruiter: {"list_my_recruitments", "prepare_decide_application"},
 }
 
+def _matches_recruitment(wanted: str, rid: str | None, title: str | None) -> bool:
+    """A reference matches its id exactly; anything else is looked up in the job title."""
+    key = normalize(wanted)
+    return bool(key) and (key == normalize(rid or "") or key in normalize(title or ""))
+
+
 class FindInterviewsArgs(BaseModel):
-    assessor: str | None = Field(None, description="Prénom de l'évaluateur, ex. Mehdi")
+    assessor: str | None = Field(None, description="Prénom ou nom de l'évaluateur, tel que l'utilisateur l'a écrit")
     date: str | None = Field(None, description="Jour au format AAAA-MM-JJ")
     candidate: str | None = Field(None, description="Nom ou libellé du candidat")
+    recruitment: str | None = Field(None, description="Intitulé du poste ou référence du recrutement "
+                                                      "(identifiant req_…), tel que l'utilisateur l'a écrit")
 
 
 class ListAssessorsArgs(BaseModel):
-    skill: str | None = Field(None, description="Compétence à évaluer, ex. Architecture")
+    skill: str | None = Field(None, description="Compétence à évaluer, telle que l'utilisateur l'a écrite")
 
 
 class PrepareRescheduleArgs(BaseModel):
@@ -81,7 +89,7 @@ class PrepareRescheduleArgs(BaseModel):
 
 
 class PrepareScheduleShortlistArgs(BaseModel):
-    recruitment: str | None = Field(None, description="Intitulé du poste ou référence, ex. Développeur Backend")
+    recruitment: str | None = Field(None, description="Intitulé du poste ou référence du recrutement, tel que l'utilisateur l'a écrit")
     week_start: str | None = Field(None, description="Un jour de la semaine visée, AAAA-MM-JJ "
                                                      "(par défaut : la semaine prochaine)")
     duration_minutes: int | None = Field(None, description="Durée d'un entretien en minutes, seulement si "
@@ -89,11 +97,11 @@ class PrepareScheduleShortlistArgs(BaseModel):
     with_kits: bool | None = Field(None, description="false seulement si l'utilisateur ne veut pas de kits "
                                                      "d'entretien")
     instruction: str | None = Field(None, description="Contraintes dites par l'utilisateur, recopiées telles "
-                                                      "quelles (ex. « évite Mehdi », « plutôt le matin »)")
+                                                      "quelles (préférences d'évaluateur ou d'horaire)")
 
 
 class MessageRecipient(BaseModel):
-    candidate_id: str = Field(..., description="Identifiant de la candidature, ex. APP-211")
+    candidate_id: str = Field(..., description="Identifiant de la candidature")
     name: str | None = Field(None, description="Nom du candidat")
     cv_language: str | None = Field(None, description="Langue du CV : fr ou en (fr par défaut)")
 
@@ -120,7 +128,7 @@ class PrepareUnavailabilityArgs(BaseModel):
 
 
 class PrepareReplaceAssessorArgs(BaseModel):
-    candidate: str | None = Field(None, description="Candidat (ex. Candidat A) ou identifiant de l'entretien")
+    candidate: str | None = Field(None, description="Nom du candidat ou identifiant de l'entretien")
     current_assessor: str | None = Field(None, description="Évaluateur à remplacer, si le jury en compte plusieurs")
     new_assessor: str | None = Field(None, description="Prénom du nouvel évaluateur")
     reason: str | None = Field(None, description="Motif du changement, tel que dit par l'utilisateur")
@@ -132,7 +140,7 @@ class PrepareRemindersArgs(BaseModel):
 
 
 class PrepareDecisionArgs(BaseModel):
-    candidate: str | None = Field(None, description="Candidat (ex. Candidat N) ou identifiant de candidature")
+    candidate: str | None = Field(None, description="Nom du candidat ou identifiant de candidature")
     decision: str | None = Field(None, description="présélectionner ou rejeter")
     reason: str | None = Field(None, description="Motif lié aux compétences ou au poste, tel que dit par "
                                                  "l'utilisateur")
@@ -223,7 +231,7 @@ class ChatAgent:
 
     def tools_for(self, user: UserContext) -> list[Tool]:
         tools = [Tool("find_interviews", "Liste les entretiens que l'utilisateur a le droit de voir, filtrés par "
-                                         "évaluateur, jour ou candidat.", FindInterviewsArgs, self._find_interviews)]
+                                         "évaluateur, jour, candidat ou recrutement.", FindInterviewsArgs, self._find_interviews)]
         if user.role in (Role.recruiter, Role.internal_evaluator):
             tools.append(Tool("list_assessors", "Liste les évaluateurs et leurs compétences.", ListAssessorsArgs,
                               self._list_assessors))
@@ -252,10 +260,14 @@ class ChatAgent:
                 label = iv["candidate"]["full_name"]
                 if args.candidate and normalize(args.candidate) not in normalize(label):
                     continue
+                if args.recruitment and not _matches_recruitment(args.recruitment, iv.get("request_id"),
+                                                                 iv.get("job_title")):
+                    continue
                 names = [a["assessor_name"] for a in iv["assessors"]]
                 if args.assessor and not any(normalize(args.assessor) in normalize(n) for n in names):
                     continue
                 out.append(dict(interview_id=iv["id"],candidate=label,when=start.isoformat(),
+                                recruitment=iv.get("request_id"),job_title=iv.get("job_title"),
                                 assessors=names,status=iv["status"],candidate_confirmed=bool(iv["confirmed_at"])))
                 if len(out)==20:
                     break
@@ -269,8 +281,12 @@ class ChatAgent:
             items = [i for i in items if i.start.date().isoformat() == args.date]
         if args.candidate:
             items = [i for i in items if normalize(args.candidate) in normalize(i.candidate_label)]
+        if args.recruitment:
+            titles = {r["recruitment_id"]: r.get("job_title") for r in self.backend.get_recruitments(user)}
+            items = [i for i in items
+                     if _matches_recruitment(args.recruitment, i.recruitment_id, titles.get(i.recruitment_id))]
         items = sorted(items, key=lambda i: i.start)[:20]
-        out = [{"interview_id": i.interview_id, "candidate": i.candidate_label,
+        out = [{"interview_id": i.interview_id, "candidate": i.candidate_label, "recruitment": i.recruitment_id,
                 "when": f"{_DAYS[i.start.weekday()]} {i.start:%d/%m %H:%M}-{i.end:%H:%M}",
                 "assessors": [f"{names.get(s.assessor_id, s.assessor_id)} ({', '.join(s.criteria)})"
                               for s in i.assessors],

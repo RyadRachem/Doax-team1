@@ -32,8 +32,11 @@ async function auth(path, body, token) {
 }
 
 export async function confirmAttendance(token) {
-  if (demo || !/^[A-Za-z0-9_-]{20,200}$/.test(token)) throw new Error('Lien indisponible.');
-  const res = await fetch(authRoot+'/public/candidate/'+token+'/confirm-interview',{
+  // Backend token: base64url payload + "." + hex HMAC, 40 to 600 characters (backend LinkToken).
+  if (demo || !/^[A-Za-z0-9_-]+\.[0-9a-f]{64}$/.test(token) || token.length < 40 || token.length > 600) {
+    throw new Error('Lien indisponible.');
+  }
+  const res = await fetch(authRoot+'/public/interview-links/'+token+'/confirm',{
     method:'POST', credentials:'omit', redirect:'error', cache:'no-store', referrerPolicy:'no-referrer',
     signal:AbortSignal.timeout(20000),
   });

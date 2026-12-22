@@ -10,7 +10,40 @@ import { respondToRsvpToken, useRecruitmentStore } from '../../services/recruitm
  * Lien sécurisé à accès limité pour la confirmation ou le report d'entretien par un candidat.
  * Aucun compte candidat, aucune connexion et aucun tableau de bord candidat ne sont créés.
  */
+import { confirmAttendance, demo } from '../../services/agentApi.js';
+
 export default function CandidateRsvpPage() {
+  const { token } = useParams();
+  return demo ? <DemoRsvp /> : <LiveRsvp key={token} token={token} />;
+}
+
+function LiveRsvp({token}) {
+  const [slot,setSlot] = useState(null);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  async function confirm() {
+    if (busy || slot) return;
+    setBusy(true);
+    setError('');
+    try { setSlot(await confirmAttendance(token)); }
+    catch (e) { setError(e.message); }
+    finally { setBusy(false); }
+  }
+  return <main style={{maxWidth:520,margin:'12vh auto',padding:20}}>
+    <Card><div className="rc-stack">
+      <h1>Votre entretien</h1>
+      {slot ? <p role="status">Présence confirmée · {new Date(slot.starts_at).toLocaleString('fr-FR',
+        {timeZone:'Africa/Algiers'})} (heure d’Alger) · {slot.location}</p> : <>
+        <p>Vérifiez le créneau dans votre invitation avant de confirmer votre présence.</p>
+        <Button disabled={busy} onClick={confirm}>{busy ? 'Confirmation…' : 'Confirmer ma présence'}</Button>
+        <p>Pour demander un autre créneau, contactez votre recruteur.</p>
+      </>}
+      {error && <p role="alert">{error}</p>}
+    </div></Card>
+  </main>;
+}
+
+function DemoRsvp() {
   const { token } = useParams();
   const { interviews, recruitments } = useRecruitmentStore();
   const [note, setNote] = useState('');

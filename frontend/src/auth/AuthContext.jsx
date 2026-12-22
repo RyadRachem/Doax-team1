@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { loginWithEmail, logoutSession } from '../services/api.js';
 import { MOCK_USERS } from '../data/mockUsers.js';
 import { AuthContext } from './useAuth.js';
+import { demo, signIn, signOut } from '../services/agentApi.js';
 
 const STORAGE_KEY = 'recrutia_auth_user';
 
@@ -29,10 +30,11 @@ function readStoredUser() {
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => readStoredUser());
+  const [user, setUser] = useState(() => demo ? readStoredUser() : null);
 
   const persistUser = useCallback((nextUser) => {
     setUser(nextUser);
+    if (!demo) return;
     try {
       if (nextUser) {
         window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(nextUser));
@@ -45,8 +47,9 @@ export function AuthProvider({ children }) {
   }, []);
 
   const login = useCallback(
-    async ({ email, password }) => {
-      const authenticated = await loginWithEmail({ email, password });
+    async ({ email, password, newPassword }) => {
+      const authenticated = demo ? await loginWithEmail({ email, password })
+        : await signIn({ email, password, newPassword });
       persistUser(authenticated);
       return authenticated;
     },
@@ -54,12 +57,13 @@ export function AuthProvider({ children }) {
   );
 
   const logout = useCallback(async () => {
-    await logoutSession();
     persistUser(null);
+    await (demo ? logoutSession() : signOut());
   }, [persistUser]);
 
   const switchDemoRole = useCallback(
     (roleKey) => {
+      if (!demo) return null;
       const targetUser = MOCK_USERS.find((u) => u.role === roleKey);
       if (!targetUser) return null;
       persistUser({ ...targetUser });

@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../../auth/useAuth.js';
 import { ROLE_CONFIG, getLandingPathForRole } from '../../config/navConfig.js';
 import { getDemoUsers } from '../../data/mockUsers.js';
+import { demo } from '../../services/agentApi.js';
 import { useToast } from '../../components/useToast.js';
 import { useI18n } from '../../i18n/index.jsx';
 import './LoginPage.css';
@@ -106,6 +107,8 @@ export default function LoginPage() {
   const exitTimerRef = useRef(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [changeRequired, setChangeRequired] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showDemo, setShowDemo] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({ email: '', password: '' });
@@ -328,9 +331,10 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      const authenticatedUser = await login({ email, password });
+      const authenticatedUser = await login({ email, password, newPassword });
       transitionToApp(getLandingPathForRole(authenticatedUser.role));
     } catch (error) {
+      if (error.changeRequired) setChangeRequired(true);
       setIsExiting(false);
       setAuthError(
         error instanceof Error
@@ -499,6 +503,8 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
+                    setChangeRequired(false);
+                    setNewPassword('');
                     if (fieldErrors.email) {
                       setFieldErrors((prev) => ({ ...prev, email: '' }));
                     }
@@ -568,6 +574,11 @@ export default function LoginPage() {
               ) : null}
             </div>
 
+            {changeRequired && <label className="rc-login-label">
+              Nouveau mot de passe
+              <input type="password" autoComplete="new-password" required className="rc-login-input"
+                value={newPassword} onChange={event => setNewPassword(event.target.value)} />
+            </label>}
             {authError ? (
               <div className="rc-login-alert" role="alert">
                 <AlertCircle size={16} aria-hidden="true" />
@@ -606,6 +617,7 @@ export default function LoginPage() {
 
           <div
             ref={demoRef}
+            style={demo ? undefined : {display:'none'}}
             className={`rc-login-demo ${isCardVisible ? '' : 'rc-login-stagger-hidden'}`.trim()}
           >
             <button

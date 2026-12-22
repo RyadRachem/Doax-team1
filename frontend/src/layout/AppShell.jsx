@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { useAuth } from '../auth/useAuth.js';
+import { demo } from '../services/agentApi.js';
 import { getRoleMeta } from '../config/navConfig.js';
 import { RecruliaMark } from '../components/RecruliaMark.jsx';
 import { WorkspaceWatermark } from '../components/WorkspaceWatermark.jsx';
@@ -204,6 +205,9 @@ export function AppShell() {
         />
 
         <main className="rc-shell__workspace">
+          {!demo && <div className="rc-small" role="note">
+            Assistant relié au service IA · Tableaux de bord et formulaires hors assistant en démonstration.
+          </div>}
           <WorkspaceWatermark />
           <div className="rc-shell__content">
             <Outlet />

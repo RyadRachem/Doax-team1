@@ -120,23 +120,25 @@ export default function ResponsableAssistantPage() {
 
   return (
     <div className="rc-page rc-assistant-page">
-      <header className="rc-assistant-page__head">
-        <div>
+      <header className="rc-page-header">
+        <div className="rc-page-header__main">
           <h1 className="rc-h1">Assistant IA</h1>
-          <p className="rc-assistant-page__sub">
+          <p className="rc-page-header__subtitle">
             {roleMeta?.aiStarterTitle || 'Assistant de demande de recrutement'} — je prépare, vous
             confirmez.
           </p>
         </div>
         {messages.length > 0 ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            icon={RotateCcw}
-            onClick={() => setMessages([])}
-          >
-            Nouvelle conversation
-          </Button>
+          <div className="rc-page-header__actions">
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={RotateCcw}
+              onClick={() => setMessages([])}
+            >
+              Nouvelle conversation
+            </Button>
+          </div>
         ) : null}
       </header>
 

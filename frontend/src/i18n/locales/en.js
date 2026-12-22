@@ -184,7 +184,7 @@ export const en = {
     brandTitle: 'Structured internal hiring',
     brandSubtitle: 'Centralize requests, grids, preselections, interviews, and final decisions in one 9-step workflow.',
     cardTitle: 'Sign in',
-    cardSubtitle: 'Access your Recrutia workspace with your work credentials.',
+    cardSubtitle: 'Access your Recrulia workspace with your work credentials.',
     emailLabel: 'Work email address',
     passwordLabel: 'Password',
     forgotPassword: 'Forgot password?',

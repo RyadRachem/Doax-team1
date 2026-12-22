@@ -184,7 +184,7 @@ export const fr = {
     brandTitle: 'Recrutement interne maîtrisé',
     brandSubtitle: 'Centralisez vos demandes, grilles, présélections, entretiens et décisions finales sur un workflow en 9 étapes.',
     cardTitle: 'Connexion',
-    cardSubtitle: "Accédez à votre espace Recrutia avec vos identifiants professionnels.",
+    cardSubtitle: "Accédez à votre espace Recrulia avec vos identifiants professionnels.",
     emailLabel: 'Adresse e-mail professionnelle',
     passwordLabel: 'Mot de passe',
     forgotPassword: 'Mot de passe oublié ?',

@@ -21,8 +21,14 @@ body {
   font-weight: var(--text-body-weight);
   color: var(--text);
   background-color: var(--bg);
+  caret-color: var(--navy-900);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--peach-100);
+  color: var(--navy-900);
 }
 
 #root {

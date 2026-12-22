@@ -162,10 +162,10 @@ export default function ResponsableDashboardPage() {
                     <thead>
                       <tr>
                         <th style={{ width: '16%' }}>{t('dashboard.colDossier')}</th>
-                        <th style={{ width: '28%' }}>{t('dashboard.colPosition')}</th>
-                        <th style={{ width: '30%' }}>{t('dashboard.colProgress')}</th>
-                        <th style={{ width: '15%' }}>{t('dashboard.colStatus')}</th>
-                        <th style={{ width: '11%' }}>{t('dashboard.colAction')}</th>
+                        <th style={{ width: '26%' }}>{t('dashboard.colPosition')}</th>
+                        <th style={{ width: '26%' }}>{t('dashboard.colProgress')}</th>
+                        <th style={{ width: '19%' }}>{t('dashboard.colStatus')}</th>
+                        <th style={{ width: '13%' }}>{t('dashboard.colAction')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -195,7 +195,7 @@ export default function ResponsableDashboardPage() {
                               </div>
                             </td>
                             <td>
-                              <StatusBadge status={rec.status} />
+                              <StatusBadge status={rec.status} size="sm" />
                             </td>
                             <td className="rc-table__cell-nowrap">
                               <Link to={`/recrutements/${rec.id}`} className="rc-link rc-row" style={{ gap: 4 }}>

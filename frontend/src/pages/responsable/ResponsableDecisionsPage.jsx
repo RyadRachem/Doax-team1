@@ -158,8 +158,16 @@ export default function ResponsableDecisionsPage() {
                   <div className="rc-stack-sm">
                     {fd.history.map((h, idx) => (
                       <div key={idx} className="rc-muted" style={{ fontSize: 12 }}>
-                        <strong>{h.date}</strong> · {h.actor} ({h.role}) — {h.action} :{' '}
-                        <em>{h.choiceLabel}</em> ({h.note})
+                        <strong>{h.date}</strong> · {h.actor}
+                        {h.role ? ` (${h.role})` : ''}
+                        {h.action ? ` — ${h.action}` : ''}
+                        {h.choiceLabel ? (
+                          <>
+                            {' : '}
+                            <em>{h.choiceLabel}</em>
+                          </>
+                        ) : null}
+                        {h.note ? (h.action || h.choiceLabel ? ` (${h.note})` : ` — ${h.note}`) : ''}
                       </div>
                     ))}
                   </div>

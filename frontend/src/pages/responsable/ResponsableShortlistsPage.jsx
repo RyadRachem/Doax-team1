@@ -22,7 +22,12 @@ export default function ResponsableShortlistsPage() {
   );
 
   function handleSaveOpinion(candidateId) {
-    const text = (opinions[candidateId] ?? '').trim();
+    const cand = candidates.find((c) => c.id === candidateId);
+    const existing =
+      typeof cand?.responsableOpinion === 'string'
+        ? cand.responsableOpinion
+        : cand?.responsableOpinion?.comment ?? '';
+    const text = (opinions[candidateId] ?? existing).trim();
     if (!text) {
       showToast({ message: 'Veuillez saisir un avis avant d’enregistrer.', tone: 'error' });
       return;
@@ -58,6 +63,10 @@ export default function ResponsableShortlistsPage() {
         <div className="rc-stack">
           {shortlisted.map((cand) => {
             const rec = recruitments.find((r) => r.id === cand.recruitmentId);
+            const existingOpinion =
+              typeof cand.responsableOpinion === 'string'
+                ? cand.responsableOpinion
+                : cand.responsableOpinion?.comment ?? '';
             return (
               <Card key={cand.id}>
                 <div className="rc-row-between">
@@ -89,7 +98,7 @@ export default function ResponsableShortlistsPage() {
                     className="rc-input-inline"
                     style={{ flex: 1, minWidth: 260 }}
                     placeholder="Votre avis sur cette présélection..."
-                    value={opinions[cand.id] ?? cand.responsableOpinion}
+                    value={opinions[cand.id] ?? existingOpinion}
                     onChange={(e) =>
                       setOpinions((prev) => ({ ...prev, [cand.id]: e.target.value }))
                     }

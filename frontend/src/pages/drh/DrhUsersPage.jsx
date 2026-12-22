@@ -51,7 +51,7 @@ export default function DrhUsersPage() {
         </div>
       </div>
 
-      <div className="rc-split-grid">
+      <div className="rc-dash-grid">
         <Card>
           <h2 style={{ marginBottom: 'var(--space-4)' }}>Comptes internes actifs</h2>
           <div className="rc-table-wrap">

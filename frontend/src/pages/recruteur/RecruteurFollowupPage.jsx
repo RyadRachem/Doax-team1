@@ -30,6 +30,9 @@ export default function RecruteurFollowupPage() {
   const [selectedNames, setSelectedNames] = useState(['Lina Cherifi']);
 
   const template = TEMPLATES.find((t) => t.id === templateId) ?? TEMPLATES[0];
+  const uniqueRecipients = Array.from(
+    new Map(candidates.map((c) => [c.name, c])).values(),
+  ).slice(0, 6);
 
   function toggleRecipient(name) {
     setSelectedNames((prev) =>
@@ -88,7 +91,7 @@ export default function RecruteurFollowupPage() {
             <div className="rc-stack-sm">
               <span className="rc-kpi__label">Destinataires</span>
               <div className="rc-row">
-                {candidates.slice(0, 6).map((c) => (
+                {uniqueRecipients.map((c) => (
                   <button
                     key={c.id}
                     type="button"

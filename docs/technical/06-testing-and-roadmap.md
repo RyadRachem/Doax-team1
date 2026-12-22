@@ -39,13 +39,19 @@ Command: `RAG_MODE=mock pytest -q` in `agentic/`, on branch `integration-backend
 | `tests/integration/` | 5 | Manager integration |
 | Top-level `tests/test_*.py` | 43 | Guardrails, audit, stage 7 (real-backend flows), candidate links, benchmarks, versions |
 
-### 2.2 Core backend — team-reported, not re-run here
+### 2.2 Core backend — run locally
 
-`backend/tests/` has **249 test functions** in 23 files: auth, route protection, requests, assignments,
-posting, strategy and grid, interviews, calendar proposals, replanning, reminders, candidate links, candidate
-messages, idempotency, email delivery, middleware, CV tables, audit of AI-assisted operations, and a full
-scenario (`test_full_scenario.py`). They need PostgreSQL. They were **not run in this session**: Docker Desktop
-was installed but not yet running.
+`backend/tests/` (36 files after the `backendfadoua` audit) covers auth, route protection, requests, assignments,
+posting, strategy and grid, applications and decisions, interviews, calendar proposals, replanning, reminders,
+candidate links and messages, idempotency, email delivery, middleware, CV tables, audit of AI-assisted
+operations, and full scenarios. They need PostgreSQL (Docker, own `doxa_test` schema).
+
+Run on 2026-12-22 on branch `integration-backend`: **374 passed, 0 failed, 0 errors**. One earlier run had a
+setup error in `test_cahier.py::test_every_stage_action_is_refused_at_the_wrong_stage` that did not reproduce.
+
+Live end-to-end checks with the agent in `BACKEND_MODE=http` on the same day: shortlist scheduling, evaluation
+reminders, assessor unavailability and rescheduling all executed. A second confirm sent no extra e-mail, and
+agent actions were flagged `ai_assisted` in the audit log.
 
 ### 2.3 Evaluation results — team-reported
 

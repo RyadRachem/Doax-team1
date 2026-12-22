@@ -33,7 +33,7 @@ export const ROLE_CONFIG = {
     key: ROLES.RESPONSABLE,
     label: ROLE_LABELS[ROLES.RESPONSABLE],
     description:
-      'Exprime le besoin, prépare la grille, donne son avis sur la présélection et valide la décision finale avec la DRH.',
+      'Exprime le besoin (compétences indispensables, apprenables, souhaitables), donne son avis sur la présélection et valide la décision finale avec la DRH.',
     landingPath: '/tableau-de-bord',
     aiMode: 'screen',
     hasAiPanel: false,
@@ -47,7 +47,6 @@ export const ROLE_CONFIG = {
       { label: 'Tableau de bord', path: '/tableau-de-bord', icon: LayoutDashboard, section: 'Principal' },
       { label: 'Mes demandes', path: '/mes-demandes', icon: FileText, section: 'Recrutements' },
       { label: 'Assistant IA', path: '/assistant', icon: Sparkles, section: 'Assistant' },
-      { label: "Grilles d'évaluation", path: '/grilles-evaluation', icon: ClipboardList, section: 'Recrutements' },
       { label: 'Présélections', path: '/preselections', icon: UserCheck, section: 'Décisions' },
       { label: 'Décisions finales', path: '/decisions-finales', icon: CheckCircle2, section: 'Décisions' },
     ],
@@ -78,7 +77,7 @@ export const ROLE_CONFIG = {
     key: ROLES.RECRUTEUR,
     label: ROLE_LABELS[ROLES.RECRUTEUR],
     description:
-      'Rédige l’offre, propose la stratégie, traite les candidatures, présélectionne et compile la synthèse.',
+      'Dès l’approbation DRH : construit la grille à partir des exigences du manager, rédige l’offre, propose la stratégie, examine les CV filtrés, présélectionne et compile la synthèse.',
     landingPath: '/tableau-de-bord',
     aiMode: 'popup',
     hasAiPanel: true,
@@ -91,6 +90,7 @@ export const ROLE_CONFIG = {
     ],
     navItems: [
       { label: 'Tableau de bord', path: '/tableau-de-bord', icon: LayoutDashboard, section: 'Principal' },
+      { label: "Grilles d'évaluation", path: '/grilles-evaluation', icon: ClipboardList, section: 'Sourcing & Tri' },
       { label: 'Offres et stratégies', path: '/offres-et-strategies', icon: Megaphone, section: 'Sourcing & Tri' },
       { label: 'Candidatures', path: '/candidatures', icon: Users, section: 'Sourcing & Tri' },
       { label: 'Synthèses', path: '/syntheses', icon: FileSpreadsheet, section: 'Suivi' },

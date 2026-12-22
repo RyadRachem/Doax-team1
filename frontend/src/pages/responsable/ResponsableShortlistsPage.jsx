@@ -21,7 +21,7 @@ export default function ResponsableShortlistsPage() {
     (c) => c.stage === 'shortlisted' || c.stage === 'interview' || c.stage === 'finalist',
   );
 
-  function handleSaveOpinion(candidateId) {
+  async function handleSaveOpinion(candidateId) {
     const cand = candidates.find((c) => c.id === candidateId);
     const existing =
       typeof cand?.responsableOpinion === 'string'
@@ -32,12 +32,16 @@ export default function ResponsableShortlistsPage() {
       showToast({ message: 'Veuillez saisir un avis avant d’enregistrer.', tone: 'error' });
       return;
     }
-    saveResponsableShortlistOpinion({
-      candidateId,
-      opinion: text,
-      actor: user?.name || 'Nassim Benali',
-    });
-    showToast({ message: 'Avis du responsable enregistré.', tone: 'success' });
+    try {
+      await saveResponsableShortlistOpinion({
+        candidateId,
+        opinion: text,
+        actor: user?.name || 'Nassim Benali',
+      });
+      showToast({ message: 'Avis du responsable enregistré.', tone: 'success' });
+    } catch (err) {
+      showToast({ message: err?.message || 'Action refusée par le serveur.', tone: 'error' });
+    }
   }
 
   return (

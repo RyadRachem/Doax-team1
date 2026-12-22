@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { demo } from '../../services/agentApi.js';
+import { LiveDecisionPanel } from '../../components/decision/LiveDecisionPanel.jsx';
 import { CheckCircle2, History, UserX } from 'lucide-react';
 import { Card } from '../../components/Card.jsx';
 import { Button } from '../../components/Button.jsx';
@@ -8,6 +10,7 @@ import { useAuth } from '../../auth/useAuth.js';
 import { NO_CANDIDATE } from '../../config/workflow.js';
 import {
   FINAL_DECISION_STATUSES,
+  LIVE_DECISION_LABELS,
   computeDecisionStatus,
   getDecisionChoiceLabel,
   useRecruitmentStore,
@@ -22,7 +25,7 @@ export default function ResponsableDecisionsPage() {
 
   const decisionCases = recruitments.filter((r) => r.currentStep >= 8);
 
-  function handleVote(recruitmentId, candidateId) {
+  async function handleVote(recruitmentId, candidateId) {
     const note = (notes[recruitmentId] || '').trim();
     if (!note) {
       showToast({
@@ -32,7 +35,7 @@ export default function ResponsableDecisionsPage() {
       return;
     }
     try {
-      voteFinalDecision({
+      await voteFinalDecision({
         id: recruitmentId,
         candidateId,
         note,
@@ -76,13 +79,13 @@ export default function ResponsableDecisionsPage() {
                 <div>
                   <div className="rc-row">
                     <h2>{rec.title}</h2>
-                    <StatusBadge status={statusMeta.tone} label={statusMeta.label} />
+                    <StatusBadge status={statusMeta.tone} label={demo ? statusMeta.label : (LIVE_DECISION_LABELS[decisionStatus] || statusMeta.label)} />
                   </div>
-                  <p className="rc-muted">
+                  {demo ? <p className="rc-muted">
                     {rec.id} · Proposition DRH :{' '}
                     <strong>{getDecisionChoiceLabel(fd.drhVote, finalists)}</strong> · Votre avis :{' '}
                     <strong>{getDecisionChoiceLabel(fd.responsableVote, finalists)}</strong>
-                  </p>
+                  </p> : null}
                 </div>
               </div>
 
@@ -93,7 +96,7 @@ export default function ResponsableDecisionsPage() {
                       <th>Candidat</th>
                       <th>Score consolidé</th>
                       <th>Adéquation CV</th>
-                      <th>Approbation Responsable</th>
+                      {demo ? <th>Approbation Responsable</th> : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -108,7 +111,7 @@ export default function ResponsableDecisionsPage() {
                             {cand.consolidatedScore ? `${cand.consolidatedScore} / 20` : 'En cours'}
                           </td>
                           <td>{cand.matchScore} %</td>
-                          <td>
+                          {demo ? <td>
                             <Button
                               variant={isMyVote ? 'secondary' : 'primary'}
                               size="sm"
@@ -118,7 +121,7 @@ export default function ResponsableDecisionsPage() {
                             >
                               {isMyVote ? 'Approuvé' : 'Approuver ce choix'}
                             </Button>
-                          </td>
+                          </td> : null}
                         </tr>
                       );
                     })}
@@ -126,7 +129,9 @@ export default function ResponsableDecisionsPage() {
                 </table>
               </div>
 
-              {!isRecorded ? (
+              {!demo ? (
+                <LiveDecisionPanel rec={rec} candidates={finalists} role="responsable" />
+              ) : !isRecorded ? (
                 <div className="rc-stack-sm" style={{ marginTop: 'var(--space-4)' }}>
                   <textarea
                     className="rc-textarea"

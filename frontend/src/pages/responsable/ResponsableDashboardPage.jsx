@@ -4,7 +4,6 @@ import {
   ArrowRight,
   FolderKanban,
   Undo2,
-  ClipboardList,
   CheckCircle2,
 } from 'lucide-react';
 import { Card } from '../../components/Card.jsx';
@@ -42,27 +41,19 @@ export default function ResponsableDashboardPage() {
 
   const activeCount = recruitments.filter((r) => r.status !== 'rejected' && r.status !== 'closed').length;
   const returnedItems = recruitments.filter((r) => r.status === 'returned');
-  const unlockedGrids = recruitments.filter((r) => r.currentStep === 3 && !r.gridLocked);
   const waitingDecisionItems = recruitments.filter((r) => r.currentStep === 9);
 
   const pendingActions = [
     ...returnedItems.map((r) => ({
       id: `ret-${r.id}`,
-      title: `${r.id} · ${r.title}`,
+      title: r.title,
       meta: t('dashboard.returnedMeta'),
       to: '/mes-demandes',
       actionLabel: t('dashboard.actionComplete'),
     })),
-    ...unlockedGrids.map((r) => ({
-      id: `grid-${r.id}`,
-      title: `${r.id} · ${tr('Grille d’évaluation')}`,
-      meta: t('dashboard.gridMeta'),
-      to: '/grilles-evaluation',
-      actionLabel: t('dashboard.actionValidate'),
-    })),
     ...waitingDecisionItems.map((r) => ({
       id: `dec-${r.id}`,
-      title: `${r.id} · ${tr('Décisions finales')}`,
+      title: `${r.title} · ${tr('Décisions finales')}`,
       meta: t('dashboard.decisionMeta'),
       to: '/decisions-finales',
       actionLabel: t('dashboard.actionDecide'),
@@ -82,13 +73,6 @@ export default function ResponsableDashboardPage() {
         firstName={user?.firstName}
         roleLabel="Responsable"
         subtitle={t('dashboard.responsableSubtitle')}
-        actions={
-          <>
-            <Button variant="secondary" icon={ClipboardList} onClick={() => navigate('/grilles-evaluation')}>
-              {t('dashboard.evalGridsBtn')}
-            </Button>
-          </>
-        }
       />
 
       <div className="rc-kpi-grid">
@@ -99,7 +83,8 @@ export default function ResponsableDashboardPage() {
             hint={t('dashboard.activeFilesHint')}
             icon={FolderKanban}
             accent="navy"
-          />
+            to="/mes-demandes"
+        />
         </Reveal>
         <Reveal delay={90}>
           <KpiCard
@@ -108,16 +93,8 @@ export default function ResponsableDashboardPage() {
             hint={t('dashboard.returnedFilesHint')}
             icon={Undo2}
             accent="warning"
-          />
-        </Reveal>
-        <Reveal delay={140}>
-          <KpiCard
-            label={t('dashboard.gridsToLock')}
-            value={unlockedGrids.length}
-            hint={t('dashboard.gridsToLockHint')}
-            icon={ClipboardList}
-            accent="purple"
-          />
+            to="/mes-demandes?statut=a-modifier"
+        />
         </Reveal>
         <Reveal delay={190}>
           <KpiCard
@@ -126,7 +103,8 @@ export default function ResponsableDashboardPage() {
             hint={t('dashboard.finalDecisionsHint')}
             icon={CheckCircle2}
             accent="success"
-          />
+            to="/decisions-finales"
+        />
         </Reveal>
       </div>
 

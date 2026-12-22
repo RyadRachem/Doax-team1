@@ -43,15 +43,18 @@
   gap: var(--space-4);
 }
 
-.rc-kpi-grid > .rc-card {
+.rc-kpi-grid > .rc-card,
+.rc-kpi-grid > .rc-kpi-link > .rc-card {
   border-top: 3px solid var(--navy-900);
 }
 
-.rc-kpi-grid > .rc-card:nth-child(2) {
+.rc-kpi-grid > .rc-card:nth-child(2),
+.rc-kpi-grid > .rc-kpi-link:nth-child(2) > .rc-card {
   border-top-color: var(--orange-500);
 }
 
-.rc-kpi-grid > .rc-card:nth-child(3) {
+.rc-kpi-grid > .rc-card:nth-child(3),
+.rc-kpi-grid > .rc-kpi-link:nth-child(3) > .rc-card {
   border-top-color: var(--lavender-400);
 }
 
@@ -422,3 +425,86 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Request details (DRH and manager) and differences between submitted versions */
+.rc-detail-grid { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px 16px; }
+.rc-detail-grid dt { font-size: 12px; color: var(--text-muted, #6b6f88); text-transform: uppercase; letter-spacing: .03em; }
+.rc-detail-grid dd { margin: 0; }
+.rc-version-diff { margin-top: var(--space-3); padding: 12px 14px; border-radius: 10px; background: #fff8ec; border: 1px solid #f3d9a8; }
+.rc-diff-before { color: #8a1c1c; text-decoration: line-through; text-decoration-color: rgba(138, 28, 28, .4); }
+.rc-diff-after { color: #14532d; font-weight: 600; }
+
+/* Recruiter CV evidence search (live) */
+.rc-evidence { margin-bottom: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.rc-evidence h2 { display: flex; align-items: center; gap: 8px; }
+.rc-evidence__status { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.rc-evidence__states { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-muted, #6b6f88); }
+.rc-evidence__state--failed { color: var(--danger, #b42318); }
+.rc-evidence__state--indexed { color: var(--text, #1d1f33); }
+.rc-evidence__chips { flex-wrap: wrap; gap: 6px; }
+.rc-chip { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 13px; cursor: pointer; }
+.rc-chip--on { background: var(--navy-900, #1d1f33); border-color: var(--navy-900, #1d1f33); color: #fff; }
+.rc-evidence__card { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); background: var(--surface); }
+.rc-evidence__checks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.rc-evidence__checks li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.rc-evidence__quote { margin: 0; padding: 8px 12px; border-left: 3px solid var(--purple-200, #d9d4f5); background: var(--bg); font-size: 13px; }
+.rc-evidence__quote footer { margin-top: 4px; font-size: 12px; color: var(--text-muted, #6b6f88); }
+.rc-evidence__none { font-size: 13px; margin: 0; }
+.rc-evidence__why { padding: 8px 12px; border-radius: var(--radius); background: var(--purple-100, #f1effb); font-size: 13px; }
+.rc-evidence__why ul { margin: 6px 0; padding-left: 18px; }
+.rc-evidence__actions { flex-wrap: wrap; gap: 6px; }
+.rc-evidence__compare { font-size: 12px; gap: 4px; cursor: pointer; }
+.rc-evidence__confirm { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px dashed var(--border); border-radius: var(--radius); }
+.rc-evidence__confirm textarea { width: 100%; resize: vertical; }
+.rc-evidence__comparison { overflow-x: auto; display: flex; flex-direction: column; gap: 8px; }
+.rc-evidence__cell { background: none; border: none; padding: 0; color: inherit; text-decoration: underline dotted; cursor: pointer; text-align: left; font: inherit; }
+
+/* Recruitment file: section tabs */
+.rc-detail-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 var(--space-3); border-bottom: 1px solid var(--border); }
+.rc-detail-tab { background: none; border: none; border-bottom: 2px solid transparent; padding: 8px 12px; font: inherit; font-size: 14px; color: var(--text-muted, #6b6f88); cursor: pointer; margin-bottom: -1px; }
+.rc-detail-tab:hover { color: var(--text, #1d1f33); }
+.rc-detail-tab--on { color: var(--text, #1d1f33); border-bottom-color: var(--navy-900, #1d1f33); font-weight: 600; }
+
+/* Unsaved changes marker and the assessor's interview preparation panel */
+.rc-pill--warning { background: var(--status-returned-bg); color: var(--status-returned-text); border: 1px solid var(--status-returned-border); }
+.rc-prep { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); display: grid; gap: var(--space-5, 20px); }
+.rc-prep__title { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-bottom: var(--space-3); }
+.rc-prep__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-4); }
+.rc-prep__grid p { margin: 0 0 var(--space-2); }
+.rc-prep__list { margin: 0 0 var(--space-3); padding-left: 18px; }
+.rc-prep__criterion { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.rc-prep__questions { margin: var(--space-2) 0 0; padding-left: 20px; display: grid; gap: var(--space-2); }
+
+/* Internal evaluator week calendar */
+.rc-cal { margin-bottom: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.rc-cal__head h2 { gap: 8px; }
+.rc-cal__scroll { overflow-x: auto; }
+.rc-cal__table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 860px; font-size: 13px; }
+.rc-cal__table th, .rc-cal__table td { border: 1px solid var(--border); padding: 6px; vertical-align: top; text-align: left; }
+.rc-cal__table thead th { background: var(--bg); font-weight: 600; }
+.rc-cal__table tbody th { width: 170px; font-weight: 600; }
+.rc-cal__interviews td, .rc-cal__interviews th { background: var(--lavender-100); }
+.rc-cal__chip { border-radius: 6px; padding: 4px 6px; margin-bottom: 4px; line-height: 1.3; border: 1px solid transparent; }
+.rc-cal__chip--plan { background: var(--status-progress-bg); border-color: var(--status-progress-border); }
+.rc-cal__chip--ok { background: var(--status-accepted-bg, #e7f6ec); border-color: var(--status-accepted-border, #a6d8b8); }
+.rc-cal__chip--danger { background: var(--status-returned-bg); border-color: var(--status-returned-border); color: var(--status-returned-text); }
+.rc-cal__chip--muted { background: var(--bg); color: var(--text-muted, #6b6f88); }
+.rc-cal__chip--free { background: #e9f7ef; border-color: #b7e2c6; color: #1d5b36; }
+.rc-cal__chip--busy { background: #eceef4; border-color: #d3d7e3; color: #3d4256; }
+.rc-cal__who { display: block; font-size: 12px; color: var(--text-muted, #6b6f88); font-weight: 400; }
+.rc-btn-icon { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border); background: transparent; cursor: pointer; }
+
+/* Clickable dashboard figures and list toolbars */
+.rc-kpi-link { display: block; color: inherit; text-decoration: none; border-radius: var(--radius); }
+.rc-kpi-link:focus-visible { outline: 2px solid var(--brand-orange, #ff8a00); outline-offset: 2px; }
+.rc-kpi-card--link { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease; height: 100%; }
+.rc-kpi-link:hover .rc-kpi-card--link { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(20, 22, 50, .08); }
+.rc-list-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.rc-list-toolbar__search { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 260px; padding: 6px 12px;
+  border: 1px solid var(--border); border-radius: 10px; background: var(--surface, #fff); }
+.rc-list-toolbar__search input { border: 0; outline: 0; flex: 1; font: inherit; background: transparent; }
+.rc-list-toolbar__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.rc-list-toolbar__sort { display: inline-flex; align-items: center; gap: 6px; }
+.rc-list-toolbar__count { margin-left: auto; }
+.rc-pager { display: flex; align-items: center; justify-content: center; gap: var(--space-3); }
+.rc-btn-icon:disabled { opacity: .4; cursor: default; }

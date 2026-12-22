@@ -1,32 +1,26 @@
 /**
  * Live mode: the page actions, sent to the Doxa backend. Same names and arguments as services/workflow/*
- * so the pages do not change. Each action returns a promise, reloads the store from the backend when it
- * succeeds, and reports a failure through the "doxa:live-error" event (shown as a toast by AppShell).
- *
- * Pages call these inside try/catch synchronously: the success toast they show is optimistic; a refusal by
- * the backend arrives right after as an error toast and the data on screen stays the backend's.
+ * so the pages do not change. Each action returns a promise that settles only once the backend answered
+ * and the store was reloaded. Pages await it: the success toast is shown only after it resolves, and a
+ * refusal rejects the promise with the backend's message (the page shows it; nothing is shown twice).
  */
 import { backend } from '../agentApi.js';
 import { NO_CANDIDATE, ADDITIONAL_EVALUATION } from '../../config/workflow.js';
 import { CATEGORY_FROM_TIER, refs, reloadLive, toInstant } from './data.js';
 
-function report(error) {
-  window.dispatchEvent(new CustomEvent('doxa:live-error', { detail: error?.message || String(error) }));
-}
-
 function run(work) {
   const p = (async () => {
     try {
       const result = await work();
-      await reloadLive();
+      // The write succeeded: a failed reload must not turn it into an error (the user would retry and
+      // repeat the operation). The reload error is shown by the live status banner instead.
+      await reloadLive().catch(() => {});
       return result;
     } catch (error) {
-      report(error);
-      reloadLive().catch(() => {});
+      reloadLive().catch(() => {}); // show the backend's current state after a refusal (e.g. a version conflict)
       throw error;
     }
   })();
-  p.catch(() => {}); // already reported; avoid "unhandled rejection" for pages that do not await
   return p;
 }
 
@@ -68,10 +62,28 @@ export function createRecruitmentRequest({ title, location, headcount = 1, reaso
 
 export function resubmitRecruitmentRequest({ id, title, reasonType, reasonDetail, justification, skills }) {
   return run(async () => {
-    const updated = await patch(`/requests/${id}`, {
-      version: req(id).version, title, reason: reasonType, reason_details: reasonDetail,
-      responsibilities: justification, skills: skillsIn(skills),
-    });
+    // Send only what the manager changed: an omitted field must never clear the stored one
+    // (an empty skills list would make the resubmission fail and lose the skills).
+    const body = { version: req(id).version };
+    if (title !== undefined) body.title = title;
+    if (reasonType !== undefined) body.reason = reasonType;
+    if (reasonDetail !== undefined) body.reason_details = reasonDetail;
+    if (justification !== undefined) body.responsibilities = justification;
+    if (skills !== undefined) body.skills = skillsIn(skills);
+    const updated = await patch(`/requests/${id}`, body);
+    return post(`/requests/${id}/submit`, { version: updated.version });
+  });
+}
+
+/** Save a draft or returned request as edited in the structured form (all fields, same request). */
+export function saveRequestFields({ id, body }) {
+  return run(() => patch(`/requests/${id}`, { ...body, version: req(id).version }));
+}
+
+/** Save the edited request, then submit it at the version just written (a new submission version). */
+export function submitRequestFields({ id, body }) {
+  return run(async () => {
+    const updated = await patch(`/requests/${id}`, { ...body, version: req(id).version });
     return post(`/requests/${id}/submit`, { version: updated.version });
   });
 }
@@ -81,7 +93,25 @@ export function reviewRecruitmentRequest({ id, decision, reason }) {
     const version = req(id).version;
     if (decision === 'approve' || decision === 'approved') return post(`/requests/${id}/review/approve`, { version });
     if (decision === 'return' || decision === 'returned') return post(`/requests/${id}/review/return`, { version, comment: reason });
-    return post(`/requests/${id}/review/reject`, { version, reason_code: 'other', reason_text: reason || 'Refusée' });
+    if (decision === 'reject' || decision === 'rejected') {
+      return post(`/requests/${id}/review/reject`, { version, reason_code: 'other', reason_text: reason });
+    }
+    // An unknown action is a bug, never a refusal.
+    throw new Error(`Action de revue inconnue : ${decision}`);
+  });
+}
+
+/** HR gives the approved recruitment to its recruiter (and internal evaluator): only then do they see it. */
+export function assignTeam({ id, recruiterId, evaluatorId }) {
+  return run(async () => {
+    for (const [userId, role] of [[recruiterId, 'recruiter'], [evaluatorId, 'internal_evaluator']]) {
+      if (!userId) continue;
+      try {
+        await post('/assignments', { user_id: userId, request_id: id, role_in_request: role });
+      } catch (err) {
+        if (err?.code !== 'assignment_exists') throw err;  // already assigned: nothing to do
+      }
+    }
   });
 }
 
@@ -90,10 +120,14 @@ export function commentOnRequest({ id, recruitmentId, text, comment }) {
 }
 
 export function updateEvaluationGrid({ id, skills, changeNote = '' }) {
+  const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const requested = new Map((req(id).skills || []).map((s) => [fold(s.name), s.name]));
   return run(() => put(`/requests/${id}/grid`, {
-    version: req(id).grid?.version, change_reason: changeNote || null,
-    criteria: (skills || []).filter((s) => s?.name?.trim()).map((s) => ({
-      label: s.name.trim(), skill: s.name.trim(), weight: Number(s.weight) || 0,
+    version: req(id).grid?.version, change_reason: changeNote.trim() || null,
+    // A criterion weighted 0 is not part of the grid. Only a skill of the request links to it; a
+    // criterion the recruiter adds (e.g. "Communication") is kept as a free label.
+    criteria: (skills || []).filter((s) => s?.name?.trim() && Number(s.weight) > 0).map((s) => ({
+      label: s.name.trim(), skill: requested.get(fold(s.name)) || null, weight: Number(s.weight),
     })),
   }));
 }
@@ -208,6 +242,11 @@ export function saveResponsableShortlistOpinion({ candidateId, decision, comment
   });
 }
 
+/** Recruiter asks the request's manager for an opinion on one application (stage 6). */
+export function requestManagerOpinion({ candidateId, question }) {
+  return run(() => post(`/applications/${candidateId}/opinions`, { question }));
+}
+
 export function sendCandidateEmails() {
   return unavailable("L'envoi libre d'e-mails aux candidats n'est pas encore disponible dans le backend. "
     + 'Les invitations et replanifications partent automatiquement depuis les entretiens.');
@@ -318,7 +357,7 @@ export function proposeFinalDecision({ id, candidateId, note }) {
 export function voteFinalDecision({ id, candidateId, note }) {
   return run(() => {
     const d = req(id).decision;
-    if (!d) throw new Error('Aucune proposition de décision à approuver.');
+    if (!d || d.status !== 'pending') throw new Error('Aucune proposition de décision en attente.');
     const proposed = d.kind === 'hire_nobody' ? NO_CANDIDATE : d.application_ids?.[0];
     return candidateId === proposed
       ? post(`/requests/${id}/decision/validate`, { version: d.version })
@@ -326,13 +365,43 @@ export function voteFinalDecision({ id, candidateId, note }) {
   });
 }
 
-export function recordFinalDecision({ id }) {
+/** HR's official record: only after both sides approved; hires / closes exactly once (POST /close). */
+export function recordFinalDecision({ id, note }) {
+  return run(() => {
+    const r = req(id);
+    if (!r.decision || r.decision.status !== 'validated') {
+      throw new Error('La décision doit être approuvée par la DRH et le responsable avant son enregistrement.');
+    }
+    return post(`/requests/${id}/close`, { version: r.version, ...(note?.trim() && { justification: note.trim() }) });
+  });
+}
+
+/* Live decision panel (both roles): explicit selection, approval, refusal, record. */
+
+export function proposeDecision({ id, applicationIds = [], nobody = false, justification }) {
+  return run(() => post(`/requests/${id}/decision`, nobody
+    ? { kind: 'hire_nobody', application_ids: [], justification }
+    : { kind: 'hire', application_ids: applicationIds, justification }));
+}
+
+export function approveDecision({ id }) {
   return run(() => {
     const d = req(id).decision;
-    if (!d) throw new Error('Aucune décision à enregistrer.');
-    if (d.status === 'validated') return d;
+    if (!d || d.status !== 'pending') throw new Error('Aucune proposition de décision en attente.');
     return post(`/requests/${id}/decision/validate`, { version: d.version });
   });
+}
+
+export function refuseDecision({ id, reason }) {
+  return run(() => {
+    const d = req(id).decision;
+    if (!d || d.status !== 'pending') throw new Error('Aucune proposition de décision en attente.');
+    return post(`/requests/${id}/decision/refuse`, { version: d.version, reason });
+  });
+}
+
+export function requestComplementaryFor({ id, applicationIds, reason }) {
+  return run(() => post(`/requests/${id}/complementary-evaluations`, { application_ids: applicationIds, reason }));
 }
 
 function requestComplementary(id, reason) {

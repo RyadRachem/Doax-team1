@@ -39,6 +39,14 @@ export const FINAL_DECISION_STATUSES = {
   recorded: { label: 'Décision enregistrée', tone: 'accepted' },
 };
 
+// Live mode: either side may propose (proposing counts as approving), only the DRH records.
+export const LIVE_DECISION_LABELS = {
+  waiting_drh: 'Approuvée par le Responsable — approbation DRH attendue',
+  waiting_responsable: 'Approuvée par la DRH — approbation Responsable attendue',
+  agreed: 'Approuvée par les deux parties — enregistrement DRH attendu',
+  disagreement: 'Refusée — nouvelle proposition requise',
+};
+
 export function computeDecisionStatus(fd) {
   if (!fd) return 'idle';
   if (fd.status === 'recorded') return 'recorded';

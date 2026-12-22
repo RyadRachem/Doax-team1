@@ -28,6 +28,8 @@ from app.services.permissions import require_permission
 Manager = Annotated[User, Depends(require_permission("request.author"))]
 ManagerOrHr = Annotated[User, Depends(require_permission("request.follow"))]
 Staff = Annotated[User, Depends(require_permission("request.read"))]
+GridAuthor = Annotated[User, Depends(require_permission("grid.write"))]
+GridReader = Annotated[User, Depends(require_permission("grid.versions"))]
 
 router = APIRouter(
     prefix="/requests", tags=["gestion_manager"], dependencies=[Depends(get_current_user)]
@@ -48,6 +50,9 @@ def to_out(req: RecruitmentRequest, db) -> RequestOut:
         reason_details=req.reason_details,
         start_date=req.start_date,
         responsibilities=req.responsibilities,
+        department=req.department,
+        experience=req.experience,
+        additional_info=req.additional_info,
         languages=list(req.languages or []),
         tools=list(req.tools or []),
         positions=[PositionOut(location=p.location, count=p.count) for p in req.positions],
@@ -141,6 +146,7 @@ def list_comments(request_id: str, db: DbSession, scope: CurrentScope, _: Manage
             kind=c.kind,
             body=c.body,
             created_at=c.created_at,
+            submission_no=c.submission_no,
         )
         for c, u in repo.list_comments(db, req.id)
     ]
@@ -158,6 +164,7 @@ def add_comment(
         kind=c.kind,
         body=c.body,
         created_at=c.created_at,
+        submission_no=c.submission_no,
     )
 
 
@@ -173,12 +180,14 @@ def get_grid(request_id: str, _: Staff, scope: CurrentScope, db: DbSession):
 
 
 @router.get("/{request_id}/grid/versions", response_model=list[GridOut])
-def grid_versions(request_id: str, _: ManagerOrHr, scope: CurrentScope, db: DbSession):
+def grid_versions(request_id: str, _: GridReader, scope: CurrentScope, db: DbSession):
     req = service.get_request(db, scope, request_id)
     return [grid_service.grid_out(db, req, g) for g in grid_service.all_versions(db, req.id)]
 
 
 @router.put("/{request_id}/grid", response_model=GridOut)
-def save_grid(request_id: str, body: GridIn, actor: Manager, scope: CurrentScope, db: DbSession):
+def save_grid(
+    request_id: str, body: GridIn, actor: GridAuthor, scope: CurrentScope, db: DbSession
+):
     req, g = grid_service.save_grid(db, scope, actor, request_id, body)
     return grid_service.grid_out(db, req, g)

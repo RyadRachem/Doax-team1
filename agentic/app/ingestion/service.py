@@ -1,5 +1,5 @@
 """One serialized writer for the intake database and its separate search collections."""
-from contextlib import closing
+from contextlib import closing, nullcontext
 from dataclasses import asdict
 from hashlib import sha256
 import json
@@ -69,11 +69,14 @@ def post_import(client, record):
 
 class Intake:
     def __init__(self, encoder, *, root=ROOT / "data" / "intake", llm=None, backend=None,
-                 budget=0, schema=PIPELINE.extraction_schema_version):
+                 budget=0, schema=PIPELINE.extraction_schema_version, store=None):
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True)
         self.path = self.root / "profiles.sqlite3"
         self.encoder, self.llm, self.backend = encoder, llm, backend
+        # Optional long-lived linked collection under root/"chroma", shared with a search service in the same
+        # process: closing a second Chroma client on the same folder would also close the one it searches with.
+        self.store = store
         self.budget = budget
         self.prompt = load_prompt("cv_profile_extraction")
         self.schema = schema
@@ -143,8 +146,9 @@ class Intake:
         return db.execute("SELECT * FROM cv_profiles WHERE id=?", (pid,)).fetchone(), used, False
 
     def rebuild(self, *, linked, version=None):
-        with LOCK, closing(self.connect()) as db, closing(VectorStore(
-                self.root / "chroma", linked=linked, chunk_version=version)) as store:
+        shared = self.store if linked and version is None else None
+        with LOCK, closing(self.connect()) as db, (nullcontext(shared) if shared is not None else closing(VectorStore(
+                self.root / "chroma", linked=linked, chunk_version=version))) as store:
             entries = []
             for row in db.execute("""SELECT p.*, a.application, a.document FROM active a
                     JOIN cv_profiles p ON a.profile_id=p.id WHERE (a.application!='')=?""", (linked,)):

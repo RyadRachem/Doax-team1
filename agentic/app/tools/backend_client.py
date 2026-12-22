@@ -94,6 +94,10 @@ class MockBackendClient:
             )
         return request_id
 
+    def save_request_draft(self, user: UserContext, draft, request_id: str | None) -> dict:
+        """Mock: a draft reference only (the mock keeps no unsent requests); the submission reuses it."""
+        return {"id": request_id or f"REQ-{uuid.uuid4().hex[:8].upper()}", "version": 1, "status": "draft"}
+
     def get_hiring_request(self, user: UserContext, request_id: str) -> SubmittedRequest:
         with connect(self.db_path) as db:
             row = db.execute(

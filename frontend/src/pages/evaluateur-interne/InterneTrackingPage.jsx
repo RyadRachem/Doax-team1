@@ -11,15 +11,19 @@ export default function InterneTrackingPage() {
   const { showToast } = useToast();
   const { evaluations } = useRecruitmentStore();
 
-  function handleRemind(ev) {
-    remindMissingEvaluation({
-      evaluationId: ev.id,
-      actor: user?.name || 'Amel Khelifi',
-    });
-    showToast({
-      message: `Relance envoyée à ${ev.evaluatorName} pour la fiche de ${ev.candidateName}.`,
-      tone: 'info',
-    });
+  async function handleRemind(ev) {
+    try {
+      await remindMissingEvaluation({
+        evaluationId: ev.id,
+        actor: user?.name || 'Amel Khelifi',
+      });
+      showToast({
+        message: `Relance envoyée à ${ev.evaluatorName} pour la fiche de ${ev.candidateName}.`,
+        tone: 'info',
+      });
+    } catch (err) {
+      showToast({ message: err?.message || 'Action refusée par le serveur.', tone: 'error' });
+    }
   }
 
   return (

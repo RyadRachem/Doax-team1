@@ -39,7 +39,35 @@ export default function RecruteurDashboardPage() {
   const rejectedCount = candidates.filter((c) => c.stage === 'rejected').length;
   const returnedOffers = recruitments.filter((r) => r.offer?.status === 'returned');
 
+  // After HR approval the recruiter's work starts: grid, then the offer, then the CVs filtered by
+  // the manager's requirements.
+  const approved = recruitments.filter((r) => !r.backendStatus || r.backendStatus === 'approved');
+  const gridsToBuild = approved.filter((r) => r.currentStep === 3 && !r.gridVersion);
+  const offersToWrite = approved.filter((r) => r.currentStep === 3 && r.gridVersion && !['waiting', 'approved'].includes(r.posting?.status));
+  const cvsToExamine = approved.filter((r) => [5, 6].includes(r.currentStep));
+
   const pendingActions = [
+    ...gridsToBuild.map((r) => ({
+      id: `grid-${r.id}`,
+      title: `${r.title} · Grille d’évaluation à construire`,
+      meta: 'Approuvée par la DRH : pondérez les exigences du manager',
+      to: `/grilles-evaluation?id=${encodeURIComponent(r.id)}`,
+      actionLabel: 'Construire',
+    })),
+    ...offersToWrite.map((r) => ({
+      id: `offer-${r.id}`,
+      title: `${r.title} · Offre à rédiger`,
+      meta: 'La grille est prête : rédigez l’offre et soumettez-la à la DRH',
+      to: `/offres-et-strategies?id=${encodeURIComponent(r.id)}`,
+      actionLabel: 'Rédiger',
+    })),
+    ...cvsToExamine.map((r) => ({
+      id: `cvs-${r.id}`,
+      title: `${r.title} · CV filtrés à examiner`,
+      meta: 'Filtrés selon les exigences du manager',
+      to: `/candidatures?id=${encodeURIComponent(r.id)}`,
+      actionLabel: 'Examiner',
+    })),
     ...(toReviewCount > 0
       ? [
           {
@@ -53,7 +81,7 @@ export default function RecruteurDashboardPage() {
       : []),
     ...returnedOffers.map((r) => ({
       id: `off-ret-${r.id}`,
-      title: `${r.id} · Offre à ajuster`,
+      title: `${r.title} · Offre à ajuster`,
       meta: 'Retour DRH sur la stratégie ou les canaux',
       to: '/offres-et-strategies',
       actionLabel: 'Modifier',
@@ -103,6 +131,7 @@ export default function RecruteurDashboardPage() {
           hint="En attente de tri initial"
           icon={Users}
           accent="navy"
+          to="/candidatures"
         />
         <KpiCard
           label="Entretiens suivis"
@@ -110,6 +139,7 @@ export default function RecruteurDashboardPage() {
           hint="Planifiés ou réalisés"
           icon={CalendarClock}
           accent="purple"
+          to="/suivi-candidats"
         />
         <KpiCard
           label="Offres à ajuster"
@@ -117,6 +147,7 @@ export default function RecruteurDashboardPage() {
           hint="Retours DRH sur les annonces"
           icon={AlertCircle}
           accent="warning"
+          to="/offres-et-strategies"
         />
         <KpiCard
           label="Total candidatures"
@@ -124,6 +155,7 @@ export default function RecruteurDashboardPage() {
           hint="Sur l'ensemble des postes actifs"
           icon={FileSpreadsheet}
           accent="success"
+          to="/candidatures"
         />
       </div>
 
@@ -154,10 +186,9 @@ export default function RecruteurDashboardPage() {
                         return (
                           <div key={rec.id} className="rc-kanban__item">
                             <div className="rc-row-between">
-                              <strong>{rec.id}</strong>
+                              <strong>{rec.title}</strong>
                               <StatusBadge status={rec.status} />
                             </div>
-                            <div>{rec.title}</div>
                             <div className="rc-muted">
                               {rec.location} · {recCandCount} candidat(s)
                             </div>

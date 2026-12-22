@@ -20,7 +20,9 @@ class PreviewTests(unittest.TestCase):
             positions=[{"location": "Oran", "count": 2}],
             responsibilities="Build APIs\nMaintain services",
             skills=[{"name": "Python", "category": "must"}, {"name": "Docker", "category": "learnable"},
-                    {"name": "SQL", "category": "nice"}]))
+                    {"name": "SQL", "category": "nice"}],
+            # Optional backend fields since migration 0015: sent when given, never required.
+            department="IT", experience="5 years"))
 
     def test_never_guesses_values(self):
         for field, value, issue in [

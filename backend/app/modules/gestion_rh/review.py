@@ -22,7 +22,8 @@ def return_for_clarification(
     req = get_request(db, scope, public_id, lock=True)
     check_version(req, data.version)
     engine.apply(db, "request", req, "return", actor, reason=data.comment)
-    db.add(RequestComment(request_id=req.id, author_id=actor.id, kind="return", body=data.comment))
+    db.add(RequestComment(request_id=req.id, author_id=actor.id, kind="return", body=data.comment,
+                          submission_no=req.submissions))
     return req
 
 
@@ -38,6 +39,7 @@ def reject(
         db, "request", req, "reject", actor, reason=f"{data.reason_code}: {data.reason_text}"
     )
     db.add(
-        RequestComment(request_id=req.id, author_id=actor.id, kind="reject", body=data.reason_text)
+        RequestComment(request_id=req.id, author_id=actor.id, kind="reject", body=data.reason_text,
+                       submission_no=req.submissions)
     )
     return req

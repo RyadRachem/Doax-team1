@@ -42,6 +42,49 @@ def test_full_draft_roundtrip(client, manager, auth):
     assert r["start_date"] == "2027-03-01"
 
 
+def test_update_keeps_skills_with_the_same_name(client, manager, auth):
+    """Re-sending a skill under the same name (changed category or case) updates it: no conflict."""
+    h = auth(manager)
+    r = create_request(client, h)
+    skills = [
+        {"name": "sql", "category": "learnable"},
+        {"name": "Power BI", "category": "must"},
+        {"name": "Python", "category": "nice"},
+    ]
+    r = client.patch(f"/requests/{r['id']}", json={"version": r["version"], "skills": skills}, headers=h)
+    assert r.status_code == 200, r.text
+    got = {s["name"]: s["category"] for s in r.json()["skills"]}
+    assert got == {"sql": "learnable", "Power BI": "must", "Python": "nice"}
+    body = r.json()
+    r = client.patch(
+        f"/requests/{body['id']}",
+        json={"version": body["version"], "skills": [{"name": "Python", "category": "must"}]},
+        headers=h,
+    )
+    assert r.status_code == 200 and [s["name"] for s in r.json()["skills"]] == ["Python"]
+
+
+def test_profile_fields_roundtrip_and_versions(client, manager, hr, auth):
+    """Department, experience and additional information are optional, editable and kept per version."""
+    h = auth(manager)
+    body = full_request(department="Data", experience="3 ans en BI", additional_info="Teletravail partiel")
+    r = client.post("/requests", json=body, headers=h).json()
+    assert (r["department"], r["experience"], r["additional_info"]) == (
+        "Data",
+        "3 ans en BI",
+        "Teletravail partiel",
+    )
+    r = client.patch(
+        f"/requests/{r['id']}", json={"version": r["version"], "experience": "  "}, headers=h
+    ).json()
+    assert r["experience"] is None and r["department"] == "Data"  # blank clears, others kept
+    r = client.post(f"/requests/{r['id']}/submit", json={"version": r["version"]}, headers=h)
+    assert r.status_code == 200
+    versions = client.get(f"/requests/{r.json()['id']}/versions", headers=auth(hr)).json()
+    assert versions[-1]["snapshot"]["department"] == "Data"
+    assert versions[-1]["snapshot"]["additional_info"] == "Teletravail partiel"
+
+
 @pytest.mark.parametrize("role", [Role.HR, Role.RECRUITER, Role.INTERNAL_EVALUATOR, Role.ASSESSOR])
 def test_only_manager_creates_requests(client, make_user, auth, role):
     assert client.post("/requests", json={}, headers=auth(make_user(role))).status_code == 403

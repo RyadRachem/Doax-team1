@@ -348,12 +348,13 @@ def test_nine_stages_end_to_end(client, pipe, make_user, auth, mail):
         )
     )
     assert d["status"] == "validated"
+    assert app_state(client, p, a1)["status"] != "hired"  # not before HR's official record
+    closed = ok(stage_action(client, p, "close", "hr"))
     assert [app_state(client, p, a)["status"] for a in (a1, a2, a3)] == [
         "hired",
         "rejected",
         "rejected",
     ]
-    closed = ok(stage_action(client, p, "close", "hr"))
     assert (closed["status"], closed["closure_kind"]) == ("closed", "completed")
     tracking = ok(client.get(f"/requests/{p.rid}/tracking", headers=mh))
     assert all(step["state"] == "done" for step in tracking["checklist"])

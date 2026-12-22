@@ -22,9 +22,13 @@ PERMISSIONS: dict[str, frozenset[Role]] = {
     # Phase 1: users
     "user.manage": frozenset({_HR}),
     # Phase 2: requests, review, assignments
-    "request.author": frozenset({_MG}),  # create, edit, submit a request; the evaluation grid
+    "request.author": frozenset({_MG}),  # create, edit, submit a request
     "request.read": frozenset({_MG, _HR, _RC, _IE}),  # list, read, versions, current grid
-    "request.follow": frozenset({_MG, _HR}),  # tracking, comments, grid versions
+    "request.follow": frozenset({_MG, _HR}),  # tracking, comments
+    # Evaluation grid: built by the assigned recruiter once HR approves (the manager keeps the
+    # right to adjust it); the request scope limits a recruiter to the jobs assigned to them.
+    "grid.write": frozenset({_MG, _RC}),
+    "grid.versions": frozenset({_MG, _HR, _RC}),
     "request.review": frozenset({_HR}),
     "assignment.manage": frozenset({_HR}),
     # Phase 3: posting and search strategy

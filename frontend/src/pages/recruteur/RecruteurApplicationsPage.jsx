@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   CheckSquare,
@@ -29,6 +30,9 @@ import {
   shortlistCandidate,
   useRecruitmentStore,
 } from '../../services/recruitmentService.js';
+import { guardSubmit } from '../../components/guardSubmit.js';
+import { CvEvidenceSearch } from '../../components/recruiter/CvEvidenceSearch.jsx';
+import { demo } from '../../services/agentApi.js';
 
 function HighlightedText({ text, keywords }) {
   const segments = highlightSegments(text || '', keywords || []);
@@ -54,6 +58,7 @@ export default function RecruteurApplicationsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const { candidates, recruitments } = useRecruitmentStore();
+  const [params] = useSearchParams();
 
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState('all');
@@ -87,6 +92,7 @@ export default function RecruteurApplicationsPage() {
     screened.find((item) => item.candidate.id === selectedId) ?? screened[0] ?? null;
   const activeCand = activeEntry?.candidate ?? null;
   const activeRec = activeEntry?.recruitment ?? null;
+  const activeUnscored = !demo && Boolean(activeCand) && !(activeCand.evidence || []).length;
 
   const queryKeywords = useMemo(
     () =>
@@ -102,13 +108,13 @@ export default function RecruteurApplicationsPage() {
     );
   }
 
-  function handleShortlist(cand) {
+  async function handleShortlist(cand) {
     const justification =
       shortlistNote.trim() ||
       activeEntry?.matchExplanation ||
       'Preuves vérifiées conformes aux critères indispensables de la grille.';
     try {
-      shortlistCandidate({
+      await shortlistCandidate({
         candidateId: cand.id,
         justification,
         actor: user || 'Inès Mansouri',
@@ -123,7 +129,7 @@ export default function RecruteurApplicationsPage() {
     }
   }
 
-  function handleReject(cand) {
+  async function handleReject(cand) {
     if (!rejectReason.trim()) {
       showToast({
         message: 'Un motif de rejet explicite est obligatoire pour écarter une candidature.',
@@ -132,7 +138,7 @@ export default function RecruteurApplicationsPage() {
       return;
     }
     try {
-      rejectCandidate({
+      await rejectCandidate({
         candidateId: cand.id,
         rejectionCode: rejectCode,
         rejectionReason: rejectReason.trim(),
@@ -148,7 +154,7 @@ export default function RecruteurApplicationsPage() {
     }
   }
 
-  function handleBulkShortlist() {
+  async function handleBulkShortlist() {
     if (checkedIds.length === 0) return;
     if (!bulkJustification.trim()) {
       showToast({
@@ -158,7 +164,7 @@ export default function RecruteurApplicationsPage() {
       return;
     }
     try {
-      const res = bulkShortlistCandidates({
+      const res = await bulkShortlistCandidates({
         candidateIds: checkedIds,
         justification: bulkJustification.trim(),
         actor: user || 'Inès Mansouri',
@@ -174,7 +180,7 @@ export default function RecruteurApplicationsPage() {
     }
   }
 
-  function handleBulkReject() {
+  async function handleBulkReject() {
     if (checkedIds.length === 0) return;
     if (!bulkRejectReason.trim()) {
       showToast({
@@ -184,7 +190,7 @@ export default function RecruteurApplicationsPage() {
       return;
     }
     try {
-      const res = bulkRejectCandidates({
+      const res = await bulkRejectCandidates({
         candidateIds: checkedIds,
         rejectionCode: bulkRejectCode,
         rejectionReason: bulkRejectReason.trim(),
@@ -233,6 +239,8 @@ export default function RecruteurApplicationsPage() {
           </p>
         </div>
       </div>
+
+      {!demo ? <CvEvidenceSearch recruitments={recruitments} candidates={candidates} initialJobId={params.get('id') || ''} /> : null}
 
       <div className="rc-toolbar">
         <div className="rc-toolbar__filters" style={{ flex: 1 }}>
@@ -329,8 +337,10 @@ export default function RecruteurApplicationsPage() {
             <p className="rc-muted">Aucune candidature ne correspond à votre recherche.</p>
           ) : (
             <div className="rc-stack-sm">
-              {screened.map(({ candidate: cand, verifiedScore, missingMustHaves, matchExplanation }) => {
+              {screened.map(({ candidate: cand, recruitment: rec, verifiedScore, missingMustHaves, matchExplanation }) => {
                 const badge = APPLICATION_STAGES[cand.stage] ?? APPLICATION_STAGES.review;
+                // Live: without an imported CV profile there is nothing to score; that is not "no evidence".
+                const unscored = !demo && !(cand.evidence || []).length;
                 const isSelected = activeCand?.id === cand.id;
                 const isChecked = checkedIds.includes(cand.id);
                 return (
@@ -374,14 +384,18 @@ export default function RecruteurApplicationsPage() {
                         <StatusBadge status={badge.badge} label={badge.label} />
                       </div>
                       <div className="rc-muted" style={{ marginTop: 4, fontSize: 12 }}>
-                        {cand.recruitmentId} · {cand.city} · Score preuves {verifiedScore} ·{' '}
-                        {missingMustHaves.length > 0
-                          ? `${missingMustHaves.length} indispensable(s) non prouvé(s)`
-                          : 'Indispensables couverts'}
+                        {[demo ? cand.recruitmentId : rec?.title, cand.city].filter(Boolean).join(' · ')} ·{' '}
+                        {unscored
+                          ? 'Preuves : utilisez la recherche intelligente dans les CV'
+                          : `Score preuves ${verifiedScore} · ${missingMustHaves.length > 0
+                            ? `${missingMustHaves.length} indispensable(s) non prouvé(s)`
+                            : 'Indispensables couverts'}`}
                       </div>
-                      <div className="rc-muted" style={{ marginTop: 2, fontSize: 12 }}>
-                        {matchExplanation}
-                      </div>
+                      {unscored ? null : (
+                        <div className="rc-muted" style={{ marginTop: 2, fontSize: 12 }}>
+                          {matchExplanation}
+                        </div>
+                      )}
                     </button>
                   </div>
                 );
@@ -400,10 +414,10 @@ export default function RecruteurApplicationsPage() {
                     <h2>Visionneuse CV — {activeCand.name}</h2>
                   </div>
                   <p className="rc-muted">
-                    {activeRec?.title} · {activeCand.email} · {activeCand.phone}
+                    {[activeRec?.title, activeCand.email, activeCand.phone].filter(Boolean).join(' · ')}
                   </p>
                 </div>
-                <span className="rc-pill">Preuves vérifiées : {activeEntry.verifiedScore}</span>
+                {activeUnscored ? null : <span className="rc-pill">Preuves vérifiées : {activeEntry.verifiedScore}</span>}
               </div>
 
               <div
@@ -415,7 +429,7 @@ export default function RecruteurApplicationsPage() {
                 }}
               >
                 <div className="rc-muted" style={{ fontSize: 12, marginBottom: 4 }}>
-                  Extrait vérifié du dossier (Page 1 · Expérience &amp; Projets)
+                  {demo ? 'Extrait vérifié du dossier (Page 1 · Expérience & Projets)' : 'Compétences relevées dans le CV importé'}
                 </div>
                 <p>
                   <HighlightedText text={activeCand.cvSummary} keywords={queryKeywords} />
@@ -426,11 +440,17 @@ export default function RecruteurApplicationsPage() {
                 <div className="rc-row-between" style={{ marginBottom: 'var(--space-2)' }}>
                   <p className="rc-kpi__label">Preuves extraites par compétence requise :</p>
                   <span className="rc-pill">
-                    <Sparkles size={12} aria-hidden="true" /> Extraction IA — à vérifier
+                    <Sparkles size={12} aria-hidden="true" /> {demo ? 'Extraction IA — à vérifier' : 'Issu de l’import du CV — à vérifier'}
                   </span>
                 </div>
                 <div className="rc-stack-sm">
-                  {activeEntry.criteria.map((crit) => (
+                  {activeUnscored ? (
+                    <p className="rc-muted">
+                      Aucun profil extrait n’a encore été importé pour ce CV : cela ne signifie pas que les compétences sont absentes.
+                      Utilisez la recherche intelligente dans les CV ci-dessus pour voir les passages cités.
+                    </p>
+                  ) : null}
+                  {activeUnscored ? null : activeEntry.criteria.map((crit) => (
                     <div
                       key={crit.skill}
                       style={{
@@ -469,6 +489,7 @@ export default function RecruteurApplicationsPage() {
                 </div>
               </div>
 
+              {demo ? (
               <div
                 style={{
                   padding: 'var(--space-3)',
@@ -483,7 +504,7 @@ export default function RecruteurApplicationsPage() {
                     Interroger l&apos;assistant sur les écarts / absences
                   </strong>
                 </div>
-                <form className="rc-row" onSubmit={handleAskGapQuestion}>
+                <form className="rc-row" onSubmit={guardSubmit(handleAskGapQuestion)}>
                   <input
                     type="text"
                     className="rc-input-inline"
@@ -515,6 +536,7 @@ export default function RecruteurApplicationsPage() {
                   </pre>
                 ) : null}
               </div>
+              ) : null}
 
               {activeCand.stage === 'rejected' && activeCand.rejectionReason ? (
                 <div className="rc-alert rc-alert--warning">

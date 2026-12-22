@@ -17,9 +17,64 @@ async function failure(response) {
     422:'Vérifiez les champs du formulaire.', 429:'Trop de demandes. Réessayez dans une minute.',
     502:'Service métier indisponible.', 503:'Service indisponible.',
   };
-  const message = data?.error?.message || data?.message || fallback[response.status];
-  throw new Error(typeof message === 'string' ? message : 'Erreur HTTP ' + response.status);
+  // The guarded evidence API answers {"error": "<code>", "message": "<English>"}.
+  const code = data?.code || data?.error?.code || (typeof data?.error === 'string' ? data.error : '') || '';
+  const details = Array.isArray(data?.details) ? data.details : [];
+  let message = FRENCH_CODES[code];
+  if (code === 'incomplete_submission' && details.length) {
+    message = 'Informations obligatoires manquantes : ' + details.map((d) => d.label_fr || d.field).join(', ') + '.';
+  } else if (code === 'validation_error' && details.length) {
+    const fields = [...new Set(details.map((d) => (Array.isArray(d.loc) ? d.loc.filter((x) => x !== 'body').join('.') : d.field)).filter(Boolean))];
+    message = 'Vérifiez les champs du formulaire' + (fields.length ? ' : ' + fields.join(', ') : '') + '.';
+  }
+  message = message || data?.error?.message || data?.message || fallback[response.status];
+  throw Object.assign(new Error(typeof message === 'string' ? message : 'Erreur HTTP ' + response.status),
+    { status: response.status, code, details });
 }
+
+// Backend error codes shown in French (the backend's own messages are in English).
+export const STALE_MESSAGE = 'Les données ont changé depuis la préparation de cette proposition. Veuillez actualiser la proposition avant de confirmer.';
+const FRENCH_CODES = {
+  // CV evidence search (agentic /evidence and /cv-search)
+  clarify_skills: 'Précisez une compétence du poste à vérifier, par exemple « Qui a utilisé SQL ? ».',
+  outside_rubric: 'Cette compétence ne fait pas partie des critères du poste : choisissez-en une dans la liste.',
+  cv_search_disabled: 'La recherche dans les CV n’est pas activée sur ce serveur.',
+  access_unavailable: 'Accès refusé ou expiré pour ce recrutement. Actualisez la page.',
+  busy: 'Une recherche est déjà en cours pour ce recrutement. Réessayez dans un instant.',
+  invalid_citation: 'Une citation n’a pas pu être vérifiée dans le CV : le résultat a été bloqué.',
+  scope_violation: 'Résultat bloqué : il sortait du périmètre autorisé.',
+  rate_limit: 'Trop de demandes. Réessayez dans une minute.',
+  backend_unavailable: 'Service métier indisponible.',
+  stale_version: STALE_MESSAGE,
+  idempotency_in_progress: 'Cette opération est déjà en cours de traitement. Patientez quelques secondes.',
+  invalid_status: 'Cette action n’est plus possible : le dossier a changé d’état. Actualisez la page.',
+  wrong_stage: 'Cette action n’est pas disponible à cette étape du recrutement.',
+  already_exists: 'Cet élément existe déjà.',
+  already_resolved: 'Cette demande a déjà été traitée.',
+  already_validated: 'Vous avez déjà approuvé cette décision.',
+  decision_validated: 'La décision est déjà approuvée par les deux parties.',
+  decision_not_validated: 'La décision doit d’abord être approuvée par la DRH et le responsable.',
+  decision_exists: 'Une proposition de décision est déjà en cours pour ce recrutement.',
+  own_proposal: 'Vous ne pouvez pas approuver une seconde fois votre propre proposition.',
+  email_taken: 'Cette adresse e-mail est déjà utilisée.',
+  availability_overlap: 'Ce créneau chevauche une disponibilité déjà déclarée.',
+  interview_past: 'Cet entretien est déjà passé.',
+  interview_not_in_future: 'L’entretien doit être planifié dans le futur.',
+  evaluation_submitted: 'Cette évaluation est déjà soumise : elle ne peut plus être modifiée.',
+  nothing_to_remind: 'Aucune évaluation manquante à relancer.',
+  nothing_evaluated: 'Aucun candidat évalué pour l’instant.',
+  grid_required: 'La grille d’évaluation doit d’abord être définie.',
+  opinion_pending: 'Un avis est déjà demandé pour cette candidature.',
+  assignment_exists: 'Cette affectation existe déjà.',
+  empty_shortlist: 'La présélection est vide.',
+  no_applications: 'Aucune candidature pour ce recrutement.',
+  self_lockout: 'Vous ne pouvez pas désactiver votre propre compte.',
+  not_assigned: 'Vous n’êtes pas affecté(e) à ce recrutement.',
+  not_yours: 'Cet élément ne vous appartient pas.',
+  wrong_role: 'Action non autorisée pour votre rôle.',
+  cv_access_ended: 'Votre accès à ce CV a expiré.',
+  rate_limited: 'Trop de demandes. Réessayez dans une minute.',
+};
 
 async function auth(path, body, token) {
   const response = await fetch(authRoot + '/auth/' + path, {
@@ -54,7 +109,7 @@ export async function signIn({email,password,newPassword}) {
   const me = await auth('me',undefined,tokens.access_token);
   if (me.must_change_password || !Object.hasOwn(roles,me.role)) throw new Error('Accès indisponible.');
   session = tokens;
-  return {id:me.id,role:roles[me.role],email:me.email,name:me.full_name,
+  return {id:me.id,role:roles[me.role],email:me.email,name:me.full_name,firstName:me.full_name.split(/\s+/)[0],
     initials:me.full_name.split(/\s+/).map(w=>w[0]).slice(0,2).join('').toUpperCase()};
 }
 
@@ -74,6 +129,24 @@ async function renew(old) {
   return refreshing;
 }
 
+/* fetch() rejects with a TypeError when the server cannot be reached and a TimeoutError on our deadline.
+   A user's own abort (AbortError) is passed through. A write that got no answer may still have been saved. */
+function unreachable(error, write) {
+  if (error?.name !== 'TypeError' && error?.name !== 'TimeoutError') return error;
+  const out = new Error(write
+    ? 'Le serveur ne répond pas. L’action a peut-être été enregistrée : actualisez la page avant de réessayer.'
+    : 'Serveur injoignable. Vérifiez votre connexion puis réessayez.');
+  out.code = 'unreachable';
+  return out;
+}
+async function reach(send, write) {
+  try {
+    return await send();
+  } catch (error) {
+    throw unreachable(error, write);
+  }
+}
+
 /** True once a live (backend) session exists. */
 export function hasSession() {
   return Boolean(session);
@@ -83,7 +156,7 @@ export function hasSession() {
  * Authenticated call to the Doxa backend (same session as the agent). Reads retry once after a token
  * refresh; writes never repeat automatically. Returns parsed JSON, or null for 204.
  */
-export async function backend(path, {method = 'GET', body, headers = {}, signal} = {}) {
+export async function backend(path, {method = 'GET', body, headers = {}, signal, as} = {}) {
   const current = session;
   if (demo || !current || !path.startsWith('/')) throw new Error('Connexion requise.');
   const send = () => fetch(authRoot + path, {
@@ -93,38 +166,40 @@ export async function backend(path, {method = 'GET', body, headers = {}, signal}
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const token = current.access_token;
-  let response = await send();
+  const write = method !== 'GET';
+  let response = await reach(send, write);
   if (response.status === 401 && session === current) {
     if (token === current.access_token) await renew(current);
-    if (method !== 'GET') throw new Error('Session renouvelée. Vérifiez l’état avant de réessayer.');
-    if (session === current) response = await send();
+    if (write) throw new Error('Session renouvelée. Vérifiez l’état avant de réessayer.');
+    if (session === current) response = await reach(send, false);
   }
   if (!response.ok) {
     const error = await failure(response).catch(e => e);
     error.status = response.status;
     throw error;
   }
-  return response.status === 204 ? null : response.json();
+  if (response.status === 204) return null;
+  return as === 'blob' ? response.blob() : response.json();
 }
 
-export async function agent(path, body, {signal, progress} = {}) {
+export async function agent(path, body, {signal, progress, method} = {}) {
   const current = session;
   if (demo || !current || !/^\/[a-z]/.test(path)) throw new Error('Connexion requise.');
   const deadline = AbortSignal.timeout(150000);
   const send = () => fetch(agentRoot+path,{
-    method:body ? 'POST':'GET', redirect:'error', cache:'no-store',
+    method:method || (body ? 'POST':'GET'), redirect:'error', cache:'no-store',
     signal:signal ? AbortSignal.any([signal,deadline]) : deadline,
     headers:{Authorization:'Bearer '+current.access_token,'Content-Type':'application/json',
       Accept:progress ? 'text/event-stream':'application/json'},
     body:JSON.stringify(body),
   });
   const token = current.access_token;
-  let response = await send();
+  let response = await reach(send, Boolean(body));
   if (response.status === 401 && session === current) {
     if (token === current.access_token) await renew(current);
     // Never automatically repeat a business write.
     if (body) throw new Error('Session renouvelée. Vérifiez l’état avant de réessayer.');
-    if (session === current) response = await send();
+    if (session === current) response = await reach(send, false);
   }
   if (session !== current) throw new Error('Session modifiée.');
   if (!response.ok) return failure(response);

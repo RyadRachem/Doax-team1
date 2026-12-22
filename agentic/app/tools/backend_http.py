@@ -228,37 +228,69 @@ class HttpBackendClient:
                 for r in self._requests(user)]
 
     @staticmethod
-    def _preview(draft):
-        from app.roles.preview import preview_request  # local import: roles imports manager modules
-
+    def _labelled(draft) -> dict:
         data = draft.model_dump(mode="json")
         data["reason"] = REASON_LABELS.get(data.get("reason") or "", data.get("reason"))
-        return preview_request(data)
+        return data
+
+    @classmethod
+    def _preview(cls, draft):
+        from app.roles.preview import preview_request  # local import: roles imports manager modules
+
+        return preview_request(cls._labelled(draft))
+
+    def _editable(self, user: UserContext, request_id: str) -> dict:
+        current = self._request(user, "GET", f"/requests/{request_id}")
+        if current["status"] not in ("draft", "returned"):
+            raise InvalidStateError("Cette demande a déjà été envoyée à la DRH : elle ne peut plus être modifiée ici.")
+        return current
+
+    def save_request_draft(self, user: UserContext, draft, request_id: str | None) -> dict:
+        """Create or update this conversation's backend draft: no completeness check, no submission, no e-mail."""
+        from app.roles.preview import draft_payload
+
+        payload = draft_payload(self._labelled(draft))
+        if request_id:
+            current = self._editable(user, request_id)
+            return self._request(user, "PATCH", f"/requests/{request_id}", json={**payload, "version": current["version"]})
+        return self._request(user, "POST", "/requests", json=payload)
+
+    def create_or_update_request(self, user: UserContext, draft, request_id: str | None) -> dict:
+        """The complete request as a backend draft, ready to submit (the conversation's own request if known)."""
+        from app.roles.preview import preview_request  # local import: roles imports manager modules
+
+        labelled = self._labelled(draft)
+        if not (labelled.get("reason") or "").strip():
+            labelled["reason"] = "À préciser avec la DRH"  # listed for HR in the additional information
+        preview = preview_request(labelled)
+        if preview.issues:
+            raise InvalidStateError("Avant l'envoi, précisez encore : "
+                                    + ", ".join(ISSUE_LABELS.get(i, i) for i in preview.issues) + ".")
+        payload = preview.payload
+        if request_id:
+            current = self._editable(user, request_id)
+            return self._request(user, "PATCH", f"/requests/{request_id}", json={**payload, "version": current["version"]})
+        # POST /requests has no idempotency key: reusing our own unsent draft with the same title keeps a retry
+        # from leaving a second draft behind.
+        existing = [r for r in self._requests(user, status="draft")
+                    if r["manager"]["id"] == user.user_id and normalize(r["title"] or "") == normalize(payload["title"])]
+        if existing:
+            return self._request(user, "PATCH", f"/requests/{existing[0]['id']}",
+                                 json={**payload, "version": existing[0]["version"]})
+        return self._request(user, "POST", "/requests", json=payload)
+
+    def submit_request(self, user: UserContext, row: dict) -> str:
+        submitted = self._request(user, "POST", f"/requests/{row['id']}/submit", json={"version": row["version"]})
+        return submitted["id"]
 
     def submission_issues(self, draft) -> list[str]:
         """Keys of what the backend would still refuse in this draft (same check as submit_hiring_request)."""
         return list(self._preview(draft).issues)
 
     def submit_hiring_request(self, user: UserContext, request: SubmittedRequest) -> str:
-        """Create (or reuse our own unsent draft with the same title), then submit at its version.
-
-        POST /requests has no idempotency key: reusing a matching draft keeps a retry from leaving a
-        second draft behind.
-        """
-        preview = self._preview(request.draft)
-        if preview.issues:
-            raise InvalidStateError("Avant l'envoi, précisez encore : "
-                                    + ", ".join(ISSUE_LABELS.get(i, i) for i in preview.issues) + ".")
-        payload = preview.payload
-        existing = [r for r in self._requests(user, status="draft")
-                    if r["manager"]["id"] == user.user_id and normalize(r["title"] or "") == normalize(payload["title"])]
-        if existing:
-            row = self._request(user, "PATCH", f"/requests/{existing[0]['id']}",
-                                json={**payload, "version": existing[0]["version"]})
-        else:
-            row = self._request(user, "POST", "/requests", json=payload)
-        submitted = self._request(user, "POST", f"/requests/{row['id']}/submit", json={"version": row["version"]})
-        return submitted["id"]
+        """Create (or reuse) the backend draft, then submit it at its version."""
+        row = self.create_or_update_request(user, request.draft, request.request_id or None)
+        return self.submit_request(user, row)
 
     @staticmethod
     def _submitted(row: dict) -> SubmittedRequest:

@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     rag_chroma_path: str = ""  # Chroma folder of the linked index, e.g. data/rag/chroma
     rag_index_path: str = ""   # SQLite file written by sync_linked next to it
 
+    # Recruiter CV evidence search (guarded API + live indexing of the backend's CVs). Empty = disabled.
+    # Folder of its own linked index, e.g. data/live-cv; needs the local E5 model (scripts.download_embeddings).
+    cv_search_root: str = ""
+
     max_questions: int = 6
     default_language: str = "fr"
 
@@ -47,7 +51,7 @@ class Settings(BaseSettings):
     def model_name(self) -> str:
         return self.llm_model or self.groq_model
 
-    @field_validator("sqlite_path", "rag_chroma_path", "rag_index_path")
+    @field_validator("sqlite_path", "rag_chroma_path", "rag_index_path", "cv_search_root")
     @classmethod
     def _inside_agentic_dir(cls, value: str) -> str:
         """A relative path means relative to agentic/, wherever the app is started from."""

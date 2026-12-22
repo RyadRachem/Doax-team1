@@ -90,6 +90,7 @@ export default function DrhDashboardPage() {
           hint="Étape 2 · Validation DRH"
           icon={Inbox}
           accent="navy"
+          to="/demandes?statut=a-traiter"
         />
         <KpiCard
           label="Offres à approuver"
@@ -97,6 +98,7 @@ export default function DrhDashboardPage() {
           hint="Étape 4 · Stratégie & canaux"
           icon={Megaphone}
           accent="purple"
+          to="/offres-et-strategies"
         />
         <KpiCard
           label="Décisions conjointes"
@@ -104,6 +106,7 @@ export default function DrhDashboardPage() {
           hint="Étape 9 · Clôture officielle"
           icon={CheckCircle2}
           accent="success"
+          to="/decisions-finales"
         />
         <KpiCard
           label="Ancienneté max en attente"
@@ -111,6 +114,7 @@ export default function DrhDashboardPage() {
           hint="Indicateur de délai SLA"
           icon={Clock}
           accent="warning"
+          to="/demandes?statut=a-traiter&tri=anciennes"
         />
       </div>
 

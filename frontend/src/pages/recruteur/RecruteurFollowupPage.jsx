@@ -40,22 +40,26 @@ export default function RecruteurFollowupPage() {
     );
   }
 
-  function handleSendBatch() {
+  async function handleSendBatch() {
     if (selectedNames.length === 0) {
       showToast({ message: 'Sélectionnez au moins un destinataire.', tone: 'error' });
       return;
     }
-    sendCandidateEmails({
-      candidateNames: selectedNames,
-      recruitmentTitle: 'Campagne de suivi Doxa',
-      template: template.label,
-      subject: template.subject,
-      actor: user?.name || 'Inès Mansouri',
-    });
-    showToast({
-      message: `${selectedNames.length} e-mail(s) envoyé(s) et tracés dans l'historique.`,
-      tone: 'success',
-    });
+    try {
+      await sendCandidateEmails({
+        candidateNames: selectedNames,
+        recruitmentTitle: 'Campagne de suivi Doxa',
+        template: template.label,
+        subject: template.subject,
+        actor: user?.name || 'Inès Mansouri',
+      });
+      showToast({
+        message: `${selectedNames.length} e-mail(s) envoyé(s) et tracés dans l'historique.`,
+        tone: 'success',
+      });
+    } catch (err) {
+      showToast({ message: err?.message || 'Action refusée par le serveur.', tone: 'error' });
+    }
   }
 
   return (

@@ -26,6 +26,8 @@ import {
   rescheduleInterview,
   useRecruitmentStore,
 } from '../../services/recruitmentService.js';
+import { displayRef } from '../../utils/displayRef';
+import { EvaluationCalendar } from '../../components/evaluator/EvaluationCalendar.jsx';
 
 export default function InternePlanningPage() {
   const { user } = useAuth();
@@ -75,7 +77,7 @@ export default function InternePlanningPage() {
     }));
   }
 
-  function handleApproveProposal(interview) {
+  async function handleApproveProposal(interview) {
     const options = proposalsByInterview[interview.id] || [];
     const selectedId = selectedOptionByInterview[interview.id];
     const option = options.find((o) => o.id === selectedId);
@@ -89,7 +91,7 @@ export default function InternePlanningPage() {
       `Reprogrammation approuvée (${option.title})`;
 
     try {
-      rescheduleInterview({
+      await rescheduleInterview({
         interviewId: interview.id,
         newDate: option.after.date,
         newTime: option.after.time,
@@ -112,7 +114,7 @@ export default function InternePlanningPage() {
     }
   }
 
-  function handleRecordWithdrawal(interview) {
+  async function handleRecordWithdrawal(interview) {
     const form = withdrawalForm[interview.id] || {};
     const evaluatorName = form.evaluatorName || interview.evaluators[0];
     const reason = (form.reason || '').trim();
@@ -124,7 +126,7 @@ export default function InternePlanningPage() {
       return;
     }
     try {
-      recordEvaluatorWithdrawal({
+      await recordEvaluatorWithdrawal({
         interviewId: interview.id,
         evaluatorName,
         reason,
@@ -156,6 +158,8 @@ export default function InternePlanningPage() {
         <span className="rc-pill">{affectedCount} entretien(s) à traiter</span>
       </div>
 
+      {!demo ? <EvaluationCalendar interviews={interviews} /> : null}
+
       <div className="rc-stack">
         {interviews.map((interview) => {
           const options = proposalsByInterview[interview.id] || [];
@@ -174,7 +178,7 @@ export default function InternePlanningPage() {
                 <div>
                   <div className="rc-row">
                     <h2>
-                      {interview.id} · {interview.candidateName}
+                      {displayRef(interview.id)} · {interview.candidateName}
                     </h2>
                     <StatusBadge
                       status={interview.hasConflict ? 'danger' : statusMeta.badge}

@@ -5,6 +5,7 @@ from app.core.text import normalize_name
 from app.dependencies.scope import Scope
 from app.models import (
     RecruitmentRequest,
+    Role,
     RequestComment,
     RequestPosition,
     RequestSkill,
@@ -23,6 +24,7 @@ from app.modules.gestion_manager.schemas import (
     Tracking,
 )
 from app.services import audit
+from app.services.notify import active_role_ids, notify
 from app.services.email import notify_missing
 from app.services.missing import IncompleteSubmissionError
 from app.services.workflow import engine
@@ -70,7 +72,16 @@ def check_version(obj, version: int) -> None:
 
 def _apply_fields(req: RecruitmentRequest, data: RequestFields) -> None:
     given = data.model_fields_set
-    for name in ("title", "reason", "reason_details", "start_date", "responsibilities"):
+    for name in (
+        "title",
+        "reason",
+        "reason_details",
+        "start_date",
+        "responsibilities",
+        "department",
+        "experience",
+        "additional_info",
+    ):
         if name in given:
             setattr(req, name, getattr(data, name))
     for name in ("languages", "tools"):
@@ -81,16 +92,18 @@ def _apply_fields(req: RecruitmentRequest, data: RequestFields) -> None:
             RequestPosition(location=p.location, count=p.count) for p in data.positions or []
         ]
     if "skills" in given:
-        req.skills = [
-            RequestSkill(
-                name=s.name,
-                name_norm=normalize_name(s.name),
-                category=s.category,
-                level=s.level,
-                years=s.years,
-            )
-            for s in data.skills or []
-        ]
+        # Update a skill kept under the same name in place: replacing it by a new row would insert the
+        # new one before deleting the old one and break the (request, name) unique constraint.
+        current = {s.name_norm: s for s in req.skills}
+        rows = []
+        for s in data.skills or []:
+            key = normalize_name(s.name)
+            row = current.get(key)
+            if row is None:
+                row = RequestSkill(name_norm=key)
+            row.name, row.category, row.level, row.years = s.name, s.category, s.level, s.years
+            rows.append(row)
+        req.skills = rows
 
 
 def create_request(db: Session, actor: User, data: RequestCreate) -> RecruitmentRequest:
@@ -176,9 +189,20 @@ def add_comment(
     db: Session, scope: Scope, actor: User, public_id: str, data: CommentIn
 ) -> RequestComment:
     req = get_request(db, scope, public_id)
-    comment = RequestComment(request_id=req.id, author_id=actor.id, kind="comment", body=data.body)
+    comment = RequestComment(request_id=req.id, author_id=actor.id, kind="comment", body=data.body,
+                             submission_no=req.submissions)
     db.add(comment)
     db.flush()
+    # The other side is told (and sees it unread) even after logging out: HR <-> the request's manager.
+    others = {req.manager_id} if actor.role == Role.HR else active_role_ids(db, Role.HR)
+    notify(
+        db,
+        others - {actor.id},
+        "request_comment",
+        "request",
+        req.public_id,
+        f"Nouveau message de {actor.full_name} sur « {req.title or req.public_id} »."[:500],
+    )
     audit.record(
         db,
         actor_id=actor.id,

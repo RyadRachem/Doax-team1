@@ -268,9 +268,9 @@ def test_hire_needs_both_hr_and_manager(client, pipe, at8):
     r = _validate(client, pipe, "hr")
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "validated"
-    assert app_state(client, pipe, at8[0])["status"] == "hired"
-    assert app_state(client, pipe, at8[1])["status"] == "rejected"
-    assert app_state(client, pipe, at8[2])["status"] == "rejected"  # preselection, unchanged
+    # both approvals do not hire anyone yet: only HR's official record does
+    assert app_state(client, pipe, at8[0])["status"] == "evaluated"
+    assert app_state(client, pipe, at8[1])["status"] == "evaluated"
     # complementary evaluation no longer possible
     r = client.post(
         f"/requests/{pipe.rid}/complementary-evaluations",
@@ -278,10 +278,15 @@ def test_hire_needs_both_hr_and_manager(client, pipe, at8):
         headers=pipe.h["hr"],
     )
     assert r.status_code == 409
+    assert stage_action(client, pipe, "close", "manager").status_code == 403  # only HR records it
     r = stage_action(client, pipe, "close", "hr")
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "closed"
     assert r.json()["closure_kind"] == "completed"
+    assert app_state(client, pipe, at8[0])["status"] == "hired"
+    assert app_state(client, pipe, at8[1])["status"] == "rejected"
+    assert app_state(client, pipe, at8[2])["status"] == "rejected"  # preselection, unchanged
+    assert stage_action(client, pipe, "close", "hr").status_code in (409, 422)  # recorded exactly once
     tracking = client.get(f"/requests/{pipe.rid}/tracking", headers=pipe.h["manager"]).json()
     assert all(step["state"] == "done" for step in tracking["checklist"])
 
@@ -300,6 +305,8 @@ def test_refusal_then_hire_nobody(client, pipe, at8):
     r = _propose(client, pipe, "manager", kind="hire_nobody")
     assert r.status_code == 201
     assert _validate(client, pipe, "hr").json()["status"] == "validated"
+    assert app_state(client, pipe, at8[0])["status"] == "evaluated"  # until HR records the decision
+    assert stage_action(client, pipe, "close", "hr").status_code == 200
     assert app_state(client, pipe, at8[0])["status"] == "rejected"
     history = client.get(f"/requests/{pipe.rid}/decisions", headers=pipe.h["recruiter"]).json()
     assert [h["status"] for h in history] == ["refused", "validated"]
@@ -396,3 +403,20 @@ def test_cancel_refused_with_planned_interviews(client, pipe, make_user, db):
         headers=pipe.h["hr"],
     )
     assert r.status_code == 409 and r.json()["code"] == "interviews_pending"
+
+
+def test_manager_hr_thread_notifies_and_keeps_the_version(client, pipe, db):
+    """HR asks a question, the manager answers: both see the thread, tied to the request version,
+    and each message notifies the other side."""
+    path = f"/requests/{pipe.rid}/comments"
+    r = client.post(path, json={"body": "Pouvez-vous préciser le lieu ?"}, headers=pipe.h["hr"])
+    assert r.status_code == 201, r.text
+    r = client.post(path, json={"body": "Alger, siège social."}, headers=pipe.h["manager"])
+    assert r.status_code == 201, r.text
+    thread = client.get(path, headers=pipe.h["manager"]).json()
+    mine = [c for c in thread if c["kind"] == "comment"][-2:]
+    assert [c["author_role"] for c in mine] == ["hr", "manager"]
+    assert all(c["submission_no"] is not None for c in mine)
+    kinds = set(db.scalars(select(Notification.kind).where(Notification.entity_ref == pipe.rid)))
+    assert "request_comment" in kinds
+    assert client.get(path, headers=pipe.h["recruiter"]).status_code == 403  # private to manager and HR

@@ -14,6 +14,7 @@ import {
   useRecruitmentStore,
 } from '../../services/recruitmentService.js';
 import { demo } from '../../services/agentApi.js';
+import { guardSubmit } from '../../components/guardSubmit.js';
 
 const ACCOUNT_ROLES = [
   { value: 'manager', label: 'Responsable' },
@@ -55,7 +56,7 @@ function CreateAccountCard() {
   return (
     <Card>
       <h2 style={{ marginBottom: 'var(--space-4)' }}>Créer un compte</h2>
-      <form className="rc-stack" onSubmit={handleSubmit}>
+      <form className="rc-stack" onSubmit={guardSubmit(handleSubmit)}>
         <FormField id="acc-name" label="Nom complet" value={fullName} onChange={(e) => setFullName(e.target.value)} />
         <FormField id="acc-email" label="E-mail professionnel" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <FormField id="acc-role" label="Rôle">
@@ -95,23 +96,27 @@ export default function DrhUsersPage() {
   const [scope, setScope] = useState('Validation des offres standards');
   const [endDate, setEndDate] = useState('2026-12-31');
 
-  function handleCreateDelegation(e) {
+  async function handleCreateDelegation(e) {
     e.preventDefault();
     if (!scope.trim() || !endDate) {
       showToast({ message: 'Renseignez le périmètre et la date de fin.', tone: 'error' });
       return;
     }
-    createDelegation({
-      fromUser: user?.name || 'Samira Haddad',
-      toUser,
-      scope: scope.trim(),
-      endDate,
-      actor: user?.name || 'Samira Haddad',
-    });
-    showToast({
-      message: `Délégation temporaire accordée à ${toUser} jusqu'au ${endDate}.`,
-      tone: 'success',
-    });
+    try {
+      await createDelegation({
+        fromUser: user?.name || 'Samira Haddad',
+        toUser,
+        scope: scope.trim(),
+        endDate,
+        actor: user?.name || 'Samira Haddad',
+      });
+      showToast({
+        message: `Délégation temporaire accordée à ${toUser} jusqu'au ${endDate}.`,
+        tone: 'success',
+      });
+    } catch (err) {
+      showToast({ message: err?.message || 'Action refusée par le serveur.', tone: 'error' });
+    }
   }
 
   return (
@@ -153,7 +158,9 @@ export default function DrhUsersPage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => setUserActive({ userId: u.id, version: u.version, active: u.active === false }).catch(() => {})}
+                          onClick={() => Promise.resolve(setUserActive({ userId: u.id, version: u.version, active: u.active === false }))
+                            .then(() => showToast({ message: u.active === false ? 'Compte réactivé.' : 'Compte désactivé.', tone: 'success' }))
+                            .catch((err) => showToast({ message: err?.message || 'Action refusée par le serveur.', tone: 'error' }))}
                         >
                           {u.active === false ? 'Réactiver' : 'Désactiver'}
                         </Button>
@@ -170,7 +177,7 @@ export default function DrhUsersPage() {
 
         {demo ? <Card>
           <h2 style={{ marginBottom: 'var(--space-4)' }}>Délégations temporaires</h2>
-          <form className="rc-stack" onSubmit={handleCreateDelegation}>
+          <form className="rc-stack" onSubmit={guardSubmit(handleCreateDelegation)}>
             <FormField id="del-to" label="Bénéficiaire">
               <select
                 id="del-to"
@@ -240,9 +247,13 @@ export default function DrhUsersPage() {
                     size="sm"
                     icon={XCircle}
                     style={{ marginTop: 'var(--space-2)' }}
-                    onClick={() => {
-                      revokeDelegation(del.id, user?.name || 'Samira Haddad');
-                      showToast({ message: 'Délégation révoquée.', tone: 'info' });
+                    onClick={async () => {
+                      try {
+                        await revokeDelegation(del.id, user?.name || 'Samira Haddad');
+                        showToast({ message: 'Délégation révoquée.', tone: 'info' });
+                      } catch (err) {
+                        showToast({ message: err?.message || 'Action refusée par le serveur.', tone: 'error' });
+                      }
                     }}
                   >
                     Révoquer

@@ -24,7 +24,7 @@ export default function DrhOffersPage() {
       (r.strategy && r.strategy.status !== 'none'),
   );
 
-  function handleReviewPosting(recId, decision) {
+  async function handleReviewPosting(recId, decision) {
     const comment = (comments[`post-${recId}`] || '').trim();
     if (decision === 'return' && !comment) {
       showToast({
@@ -35,7 +35,7 @@ export default function DrhOffersPage() {
     }
 
     try {
-      reviewPosting({
+      await reviewPosting({
         id: recId,
         decision,
         comment,
@@ -53,7 +53,7 @@ export default function DrhOffersPage() {
     }
   }
 
-  function handleReviewStrategy(recId, decision) {
+  async function handleReviewStrategy(recId, decision) {
     const comment = (comments[`strat-${recId}`] || '').trim();
     if (decision === 'return' && !comment) {
       showToast({
@@ -64,7 +64,7 @@ export default function DrhOffersPage() {
     }
 
     try {
-      reviewStrategy({
+      await reviewStrategy({
         id: recId,
         decision,
         comment,

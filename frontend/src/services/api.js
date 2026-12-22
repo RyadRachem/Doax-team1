@@ -1,24 +1,31 @@
 import { MOCK_USERS } from '../data/mockUsers.js';
 import { INITIAL_NOTIFICATIONS } from '../data/mockNotifications.js';
 import { backend, demo } from './agentApi.js';
+import { notificationPath, notificationTitle } from './notificationLinks.js';
 
-/* Live mode: the bell shows the backend's notifications for the signed-in user. */
+/* Live mode: the bell shows the backend's notifications for the signed-in user. Errors are thrown so the
+   header can say the list is unavailable instead of showing an empty one. */
+const AT = new Intl.DateTimeFormat('fr-FR', {
+  timeZone: 'Africa/Algiers', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit',
+});
 function ago(iso) {
   const minutes = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  if (minutes < 1) return 'À l’instant';
   if (minutes < 60) return `Il y a ${minutes} min`;
   if (minutes < 1440) return `Il y a ${Math.round(minutes / 60)} h`;
-  return `Il y a ${Math.round(minutes / 1440)} j`;
+  return AT.format(new Date(iso));
 }
-const ENTITY_PATH = { request: '/recrutements/' };
-async function liveNotifications() {
+async function liveNotifications(role) {
   const page = await backend('/notifications?page=1&page_size=50');
   return (page.items || []).map((n) => ({
     id: n.id,
-    title: String(n.kind || 'Notification').replace(/_/g, ' '),
+    kind: n.kind,
+    title: notificationTitle(n.kind),
     description: n.message,
     time: ago(n.created_at),
+    at: n.created_at ? AT.format(new Date(n.created_at)) : '',
     read: Boolean(n.read_at),
-    path: ENTITY_PATH[n.entity_type] && n.entity_id ? ENTITY_PATH[n.entity_type] + n.entity_id : null,
+    path: notificationPath(n, role),
   }));
 }
 
@@ -61,16 +68,16 @@ export async function fetchDemoUsers() {
   return MOCK_USERS.map((u) => ({ ...u }));
 }
 
-export async function fetchNotifications() {
-  if (!demo) return liveNotifications().catch(() => []);
+export async function fetchNotifications(role) {
+  if (!demo) return liveNotifications(role);
   await delay(180);
   return notificationsStore.map((item) => ({ ...item }));
 }
 
-export async function markNotificationAsRead(notificationId) {
+export async function markNotificationAsRead(notificationId, role) {
   if (!demo) {
-    await backend(`/notifications/${notificationId}/read`, { method: 'POST', body: {} }).catch(() => {});
-    return liveNotifications().catch(() => []);
+    await backend(`/notifications/${notificationId}/read`, { method: 'POST', body: {} });
+    return liveNotifications(role);
   }
   await delay(100);
   notificationsStore = notificationsStore.map((item) =>
@@ -79,10 +86,10 @@ export async function markNotificationAsRead(notificationId) {
   return notificationsStore.map((item) => ({ ...item }));
 }
 
-export async function markAllNotificationsAsRead() {
+export async function markAllNotificationsAsRead(role) {
   if (!demo) {
-    await backend('/notifications/read-all', { method: 'POST', body: {} }).catch(() => {});
-    return liveNotifications().catch(() => []);
+    await backend('/notifications/read-all', { method: 'POST', body: {} });
+    return liveNotifications(role);
   }
   await delay(120);
   notificationsStore = notificationsStore.map((item) => ({ ...item, read: true }));

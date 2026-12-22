@@ -8,6 +8,7 @@ from app.dependencies.scope import CurrentScope
 from app.models import User
 from app.modules.gestion_decision import service
 from app.modules.gestion_decision.schemas import (
+    CloseIn,
     CandidateEvaluations,
     ComparisonOut,
     ComplementaryCreate,
@@ -187,13 +188,13 @@ def list_complementary(
 @router.post("/requests/{request_id}/close", response_model=RequestStateOut)
 def close_request(
     request_id: str,
-    body: VersionOnly,
+    body: CloseIn,
     actor: _p("request.close"),
     scope: CurrentScope,
     db: DbSession,
 ):
-    """HR closes the recruitment once the final decision is validated."""
-    return service.close_request(db, scope, actor, request_id, body.version)
+    """HR officially records the decision validated by both sides (hired / not selected) and closes."""
+    return service.close_request(db, scope, actor, request_id, body.version, body.justification)
 
 
 @router.post("/requests/{request_id}/cancel", response_model=RequestStateOut)

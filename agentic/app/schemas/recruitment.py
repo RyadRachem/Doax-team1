@@ -45,6 +45,11 @@ class RecruitmentDraft(BaseModel):
     experience: str | None = Field(None, description="As the manager said it, e.g. '2 ans minimum'")
     team_context: str | None = None
     mentoring_available: bool | None = None
+    # Filled by the manager in the structured review form (never invented by the assistant).
+    justification: str | None = Field(None, max_length=5000, description="Why the hire is needed, in detail")
+    languages: list[str] = Field(default_factory=list)
+    tools: list[str] = Field(default_factory=list)
+    additional_info: str | None = Field(None, max_length=5000)
 
     def must_haves(self) -> list[SkillRequirement]:
         return [s for s in self.skills if s.category == SkillCategory.must_have]

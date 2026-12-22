@@ -26,6 +26,7 @@ export {
 
 export {
   FINAL_DECISION_STATUSES,
+  LIVE_DECISION_LABELS,
   OPINION_DECISIONS,
   computeDecisionStatus,
   getDecisionChoiceLabel,
@@ -107,7 +108,7 @@ export const recordEvaluatorWithdrawal = pick('recordEvaluatorWithdrawal');
 export const createDelegation = pick('createDelegation');
 export const revokeDelegation = pick('revokeDelegation');
 export const confirmAiProposal = pick('confirmAiProposal');
-export const { createUserAccount, setUserActive } = live;
+export const { createUserAccount, setUserActive, requestManagerOpinion, assignTeam } = live;
 
 
 /** Les 9 étapes officielles du workflow (utilisé par les tableaux de bord et le tracker). */

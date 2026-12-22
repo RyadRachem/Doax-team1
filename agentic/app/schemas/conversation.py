@@ -37,6 +37,9 @@ class ConversationState(BaseModel):
     asked_keys: list[str] = Field(default_factory=list)
     vague_points: list[str] = Field(default_factory=list)
     submitted_request_id: str | None = None
+    # The backend request created for this conversation (saved draft, or created by a submission that then
+    # failed): reused by every later save or submission, so a retry never creates a second request.
+    backend_request_id: str | None = None
     archived: bool = False
     created_at: str
     updated_at: str
@@ -67,6 +70,25 @@ class SubmitCompletions(BaseModel):
 class SubmitIn(BaseModel):
     confirm: bool = Field(..., description="Must be true: the manager clicked 'Send to HR'")
     completions: SubmitCompletions | None = None
+    draft: RecruitmentDraft | None = Field(None, description="The request as edited in the review form")
+
+
+class DraftIn(BaseModel):
+    draft: RecruitmentDraft
+
+
+class DraftReview(BaseModel):
+    """The edited draft, checked: what the backend would still refuse, and HR warnings."""
+    draft: RecruitmentDraft
+    blocking: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    can_submit: bool = False
+    backend_request_id: str | None = None
+
+
+class SavedDraftOut(BaseModel):
+    request_id: str
+    status: str
 
 
 class AssistantTurn(BaseModel):

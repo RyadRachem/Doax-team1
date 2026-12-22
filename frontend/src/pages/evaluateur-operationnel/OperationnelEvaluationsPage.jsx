@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Lock, Save, Send } from 'lucide-react';
 import { Card } from '../../components/Card.jsx';
 import { Button } from '../../components/Button.jsx';
@@ -8,13 +9,33 @@ import { useToast } from '../../components/useToast.js';
 import { useAuth } from '../../auth/useAuth.js';
 import { ROLES } from '../../config/workflow.js';
 import { saveEvaluationSheet, useRecruitmentStore } from '../../services/recruitmentService.js';
+import { demo } from '../../services/agentApi.js';
+import { joinMeta } from '../../utils/displayRef';
+
+// Live: the backend grid scores each criterion with a whole number from 1 to 5.
+const SCALE = demo ? { min: 0, max: 20, step: 0.5 } : { min: 1, max: 5, step: 1 };
+const clampScore = (v) => Math.min(SCALE.max, Math.max(SCALE.min, demo ? Number(v) : Math.round(Number(v))));
 
 export default function OperationnelEvaluationsPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const { evaluations } = useRecruitmentStore();
-  const [selectedId, setSelectedId] = useState('');
+  const { evaluations, interviews } = useRecruitmentStore();
+  const [params] = useSearchParams();
+  const [selectedId, setSelectedId] = useState(params.get('fiche') || '');
   const [drafts, setDrafts] = useState({});
+  const unsaved = Object.keys(drafts).length > 0;
+
+  // Unsaved scores or observations: the browser asks before leaving or reloading the page.
+  useEffect(() => {
+    if (!unsaved) return undefined;
+    const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [unsaved]);
+
+  function forget(id) {
+    setDrafts((prev) => { const next = { ...prev }; delete next[id]; return next; });
+  }
 
   const isAuthorizedRole = user?.role === ROLES.EVALUATEUR_OPERATIONNEL;
   const myEvaluations = isAuthorizedRole
@@ -63,7 +84,7 @@ export default function OperationnelEvaluationsPage() {
     }));
   }
 
-  function handleSaveDraft() {
+  async function handleSaveDraft() {
     if (activeEval.evaluatorName !== user?.name) {
       showToast({
         message: 'Action refusée : cette fiche est assignée à un autre évaluateur.',
@@ -72,7 +93,7 @@ export default function OperationnelEvaluationsPage() {
       return;
     }
     try {
-      saveEvaluationSheet({
+      await saveEvaluationSheet({
         evaluationId: activeEval.id,
         criteria: currentData.criteria,
         globalComment: currentData.globalComment,
@@ -80,6 +101,7 @@ export default function OperationnelEvaluationsPage() {
         submit: false,
         actor: user,
       });
+      forget(activeEval.id);
       showToast({
         message: `Brouillon enregistré pour ${activeEval.candidateName}.`,
         tone: 'info',
@@ -92,7 +114,7 @@ export default function OperationnelEvaluationsPage() {
     }
   }
 
-  function handleSubmitEvaluation() {
+  async function handleSubmitEvaluation() {
     if (activeEval.evaluatorName !== user?.name) {
       showToast({
         message: 'Action refusée : cette fiche est assignée à un autre évaluateur.',
@@ -107,14 +129,14 @@ export default function OperationnelEvaluationsPage() {
 
     if (missingScore || missingObs) {
       showToast({
-        message: 'Chaque critère doit avoir une note (0–20) et une observation obligatoire avant soumission.',
+        message: `Chaque critère doit avoir une note (${SCALE.min} à ${SCALE.max}) et une observation avant soumission.`,
         tone: 'error',
       });
       return;
     }
 
     try {
-      saveEvaluationSheet({
+      await saveEvaluationSheet({
         evaluationId: activeEval.id,
         criteria: currentData.criteria,
         globalComment: currentData.globalComment,
@@ -122,6 +144,7 @@ export default function OperationnelEvaluationsPage() {
         submit: true,
         actor: user,
       });
+      forget(activeEval.id);
       showToast({
         message: `Fiche soumise et verrouillée pour ${activeEval.candidateName}.`,
         tone: 'success',
@@ -136,12 +159,17 @@ export default function OperationnelEvaluationsPage() {
 
   const weightedAverage = (() => {
     const totalWeight = currentData.criteria.reduce((acc, c) => acc + Number(c.weight || 0), 0);
-    if (!totalWeight) return '—';
+    if (!totalWeight) {
+      // Live sheets carry no weights: plain average of the criteria already scored.
+      const scored = currentData.criteria.filter((c) => c.score !== null && c.score !== '' && !Number.isNaN(Number(c.score)));
+      if (!scored.length) return '—';
+      return `${(scored.reduce((acc, c) => acc + Number(c.score), 0) / scored.length).toFixed(1)} / ${SCALE.max}`;
+    }
     const sum = currentData.criteria.reduce(
       (acc, c) => acc + Number(c.score || 0) * Number(c.weight || 0),
       0,
     );
-    return `${(sum / totalWeight).toFixed(1)} / 20`;
+    return `${(sum / totalWeight).toFixed(1)} / ${SCALE.max}`;
   })();
 
   return (
@@ -150,7 +178,8 @@ export default function OperationnelEvaluationsPage() {
         <div>
           <h1>Fiches d&apos;évaluation</h1>
           <p className="rc-page-header__subtitle">
-            Fiches assignées à {user?.name} : notes par critère pondéré, observations obligatoires et verrouillage après soumission.
+            Fiches assignées à {user?.name} : notes par critère, observations obligatoires et verrouillage après soumission.
+            {' '}Les notes sont saisies uniquement par vous : l’IA ne remplit jamais la fiche.
           </p>
         </div>
       </div>
@@ -193,9 +222,15 @@ export default function OperationnelEvaluationsPage() {
               />
             </div>
             <p className="rc-muted">
-              Dossier {activeEval.recruitmentId} · Moyenne pondérée : <strong>{weightedAverage}</strong>
-              {activeEval.updatedAt ? ` · Dernière sauvegarde : ${activeEval.updatedAt}` : ''}
+              {joinMeta(
+                demo ? `Dossier ${activeEval.recruitmentId}` : interviews.find((i) => i.id === activeEval.interviewId)?.jobTitle,
+                `Moyenne : ${weightedAverage}`,
+                activeEval.updatedAt ? `Dernière sauvegarde : ${activeEval.updatedAt}` : '',
+              )}
             </p>
+            {drafts[activeEval.id] && !activeEval.locked ? (
+              <span className="rc-pill rc-pill--warning">Modifications non enregistrées</span>
+            ) : null}
           </div>
 
           {activeEval.locked ? (
@@ -238,17 +273,19 @@ export default function OperationnelEvaluationsPage() {
               <div className="rc-row-between" style={{ marginBottom: 'var(--space-3)' }}>
                 <div>
                   <strong>{crit.name}</strong>
-                  <span className="rc-muted" style={{ marginLeft: 'var(--space-2)' }}>
-                    (Pondération : {crit.weight} %)
-                  </span>
+                  {Number(crit.weight) > 0 ? (
+                    <span className="rc-muted" style={{ marginLeft: 'var(--space-2)' }}>
+                      (Pondération : {crit.weight} %)
+                    </span>
+                  ) : null}
                 </div>
                 <label className="rc-row" style={{ gap: 'var(--space-2)' }}>
-                  <span className="rc-kpi__label">Note / 20 :</span>
+                  <span className="rc-kpi__label">Note / {SCALE.max} :</span>
                   <input
                     type="number"
-                    min={0}
-                    max={20}
-                    step={0.5}
+                    min={SCALE.min}
+                    max={SCALE.max}
+                    step={SCALE.step}
                     disabled={activeEval.locked}
                     className="rc-input-inline"
                     style={{ width: 92 }}
@@ -257,7 +294,7 @@ export default function OperationnelEvaluationsPage() {
                       updateCriterion(
                         index,
                         'score',
-                        e.target.value === '' ? '' : Math.min(20, Math.max(0, Number(e.target.value))),
+                        e.target.value === '' ? '' : clampScore(e.target.value),
                       )
                     }
                   />

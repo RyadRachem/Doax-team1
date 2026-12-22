@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Menu } from 'lucide-react';
 import { useAuth } from '../auth/useAuth.js';
@@ -11,7 +11,7 @@ import { Sidebar } from './Sidebar.jsx';
 import { Header } from './Header.jsx';
 import { AiPanel } from './AiPanel.jsx';
 import { useToast } from '../components/useToast.js';
-import { reloadLive } from '../services/live/data.js';
+import { getLiveStatus, reloadLive, subscribeLiveStatus } from '../services/live/data.js';
 import './AppShell.css';
 
 const SIDEBAR_COLLAPSE_KEY = 'recrutia_sidebar_collapsed';
@@ -52,6 +52,22 @@ export function AppShell() {
       window.removeEventListener('doxa:action-executed', onExecuted);
     };
   }, [showToast]);
+
+  // Live mode: other users act on the same requests, so refresh on each page change, when the
+  // window regains focus, and every 30 s while the tab is visible.
+  const firstPathRef = useRef(true);
+  useEffect(() => {
+    if (demo) return;
+    if (firstPathRef.current) { firstPathRef.current = false; return; }
+    reloadLive().catch(() => {});
+  }, [location.pathname]);
+  useEffect(() => {
+    if (demo) return undefined;
+    const refresh = () => { if (document.visibilityState === 'visible') reloadLive().catch(() => {}); };
+    const timer = window.setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+  }, []);
 
   useLayoutEffect(() => {
     const shouldAnimate =
@@ -223,6 +239,7 @@ export function AppShell() {
         <main className="rc-shell__workspace">
           <WorkspaceWatermark />
           <div className="rc-shell__content">
+            {!demo ? <LiveStatusBanner /> : null}
             <Outlet />
           </div>
         </main>
@@ -233,6 +250,24 @@ export function AppShell() {
         onToggle={() => setIsAiOpen((prev) => !prev)}
         onClose={() => setIsAiOpen(false)}
       />
+    </div>
+  );
+}
+
+/** Live mode: a failed load is an error with a retry, never silently empty data. */
+function LiveStatusBanner() {
+  const status = useSyncExternalStore(subscribeLiveStatus, getLiveStatus, getLiveStatus);
+  if (!status.error) return null;
+  return (
+    <div role="alert" className="rc-alert rc-alert--warning" style={{ marginBottom: 'var(--space-4)', alignItems: 'center' }}>
+      <span style={{ flex: 1 }}>
+        Impossible de charger les données à jour : {status.error}
+        {status.loadedAt ? ' Les informations affichées peuvent être anciennes.' : ''}
+      </span>
+      <button type="button" className="rc-btn rc-btn--secondary rc-btn--sm" disabled={status.loading}
+        onClick={() => reloadLive().catch(() => {})}>
+        {status.loading ? 'Chargement…' : 'Réessayer'}
+      </button>
     </div>
   );
 }

@@ -8,6 +8,9 @@ import { useToast } from '../../components/useToast.js';
 import { useAuth } from '../../auth/useAuth.js';
 import { ROLES, SKILL_TIER_KEYS } from '../../config/workflow.js';
 import { scheduleInterview, useRecruitmentStore } from '../../services/recruitmentService.js';
+import { guardSubmit } from '../../components/guardSubmit.js';
+import { CvEvidencePanel } from '../../components/evaluator/CvEvidencePanel.jsx';
+import { demo } from '../../services/agentApi.js';
 
 export default function InternePlansPage() {
   const { user } = useAuth();
@@ -45,7 +48,7 @@ export default function InternePlansPage() {
     );
   }
 
-  function handlePlan(e) {
+  async function handlePlan(e) {
     e.preventDefault();
     const validSelected = evaluators.filter((name) => operationalNames.includes(name));
     if (validSelected.length === 0) {
@@ -65,7 +68,7 @@ export default function InternePlansPage() {
     }
 
     try {
-      scheduleInterview({
+      await scheduleInterview({
         recruitmentId: rec.id,
         candidateId: targetCandidateId,
         type: interviewType,
@@ -99,10 +102,12 @@ export default function InternePlansPage() {
         </div>
       </div>
 
+      {!demo ? <div style={{ marginBottom: 'var(--space-4)' }}><CvEvidencePanel recruitments={recruitments} /></div> : null}
+
       <div className="rc-split-grid">
         <Card>
           <h2 style={{ marginBottom: 'var(--space-4)' }}>Affecter et planifier un entretien</h2>
-          <form className="rc-stack" onSubmit={handlePlan}>
+          <form className="rc-stack" onSubmit={guardSubmit(handlePlan)}>
             <FormField id="plan-rec" label="Dossier de recrutement">
               <select
                 id="plan-rec"
@@ -118,7 +123,7 @@ export default function InternePlansPage() {
               >
                 {recruitments.map((r) => (
                   <option key={r.id} value={r.id}>
-                    {r.id} — {r.title}
+                    {r.title}
                   </option>
                 ))}
               </select>
@@ -204,7 +209,7 @@ export default function InternePlansPage() {
         </Card>
 
         <Card>
-          <h2 style={{ marginBottom: 'var(--space-4)' }}>Compétences de la grille ({rec.id})</h2>
+          <h2 style={{ marginBottom: 'var(--space-4)' }}>Compétences de la grille ({rec.title})</h2>
           <div className="rc-stack-sm">
             {(rec.skills || []).map((s, idx) => (
               <div

@@ -54,13 +54,27 @@ class RequestFields(Strict):
     responsibilities: (
         Annotated[str, StringConstraints(strip_whitespace=True, max_length=10000)] | None
     ) = None
+    department: Text200 | None = None
+    experience: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] | None
+    ) = None
+    additional_info: (
+        Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)] | None
+    ) = None
     languages: list[Short] | None = Field(default=None, max_length=50)
     tools: list[Short] | None = Field(default=None, max_length=50)
     positions: list[PositionIn] | None = Field(default=None, max_length=50)
     skills: list[SkillIn] | None = Field(default=None, max_length=100)
 
     _blank = field_validator(
-        "title", "reason", "reason_details", "responsibilities", mode="before"
+        "title",
+        "reason",
+        "reason_details",
+        "responsibilities",
+        "department",
+        "experience",
+        "additional_info",
+        mode="before",
     )(_blank_to_none)
 
     @model_validator(mode="after")
@@ -116,6 +130,9 @@ class RequestOut(BaseModel):
     reason_details: str | None
     start_date: date | None
     responsibilities: str | None
+    department: str | None = None
+    experience: str | None = None
+    additional_info: str | None = None
     languages: list[str]
     tools: list[str]
     positions: list[PositionOut]
@@ -146,6 +163,7 @@ class CommentOut(BaseModel):
     kind: str
     body: str
     created_at: datetime
+    submission_no: int | None = None  # request version the message refers to
 
 
 class VersionOut(BaseModel):

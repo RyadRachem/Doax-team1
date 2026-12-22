@@ -1,6 +1,7 @@
 """Read-only evidence API. Never trust a client-supplied role, stage, or application scope."""
 from contextlib import closing
 from dataclasses import replace
+import re
 import sqlite3
 from typing import Annotated
 
@@ -14,8 +15,22 @@ from .answers import answer
 from app.guardrails import Blocked, Budget, RateLimit, input_check, install_errors, output_check
 from app.roles.access import AccessControl, Call
 from app.roles.backend import BackendError
+from app.extraction.profile import INTERN
 from .criteria import ClarificationNeeded, parse_criteria
 from .hybrid import search_by_criteria
+
+CERTIFICATION = re.compile(r"\bcertifi(?:cat(?:e|ion)s?|é(?:e|s|es)?|ed)\b", re.I)
+KINDS = {"professional_project": "professional", "academic_project": "academic",
+         "training_only": "training", "mentioned_only": "mention"}
+
+
+def evidence_kind(proof):
+    """What the cited line documents. Internship and certification are read on the quoted line only."""
+    if proof.evidence_type == "professional_project" and INTERN.search(proof.quotation):
+        return "internship"
+    if proof.evidence_type == "training_only" and CERTIFICATION.search(proof.quotation):
+        return "certification"
+    return KINDS[proof.evidence_type]
 
 
 def citation(db, store, application, check):
@@ -76,6 +91,7 @@ def evidence(call, ids, allowed, *, store, encoder, path):
                 item = dict(skill=check.skill,status=check.status)
                 if check.evidence:
                     item["citation"] = citation(db,store,hit.application_id,check)
+                    item["evidence_kind"] = evidence_kind(check.evidence)
                 checks.append(item)
             if checks and (call.tool == "why_not" or any("citation" in c for c in checks)):
                 results.append(dict(application_id=hit.application_id, checks=checks))

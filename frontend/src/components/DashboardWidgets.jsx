@@ -47,9 +47,10 @@ export function KpiCard({
   hint,
   icon: Icon,
   accent = 'navy',
+  to,
 }) {
-  return (
-    <Card className={`rc-kpi-card rc-kpi-card--${accent}`}>
+  const card = (
+    <Card className={`rc-kpi-card rc-kpi-card--${accent}${to ? ' rc-kpi-card--link' : ''}`}>
       <div className="rc-kpi-card__top">
         <span className="rc-kpi__label">{label}</span>
         {Icon ? (
@@ -62,6 +63,8 @@ export function KpiCard({
       {hint ? <div className="rc-kpi__hint">{hint}</div> : null}
     </Card>
   );
+  // A figure that opens the list it counts (already filtered when the target supports it).
+  return to ? <Link to={to} className="rc-kpi-link" aria-label={`${label} : ${value}. Ouvrir la liste`}>{card}</Link> : card;
 }
 
 export function PipelineDistributionCard({

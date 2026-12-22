@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck, ChevronRight, Globe, Check } from 'lucide-react';
 import { useAuth } from '../auth/useAuth.js';
@@ -39,15 +39,37 @@ export function Header({ pageTitleOverride }) {
     ? 'Recrutements'
     : activeNavItem?.section || roleMeta?.label || 'Espace';
 
+  const [notifError, setNotifError] = useState('');
+  const role = user?.role;
+
+  /* Notifications come from the backend, so actions taken by other users in their own sessions show up here:
+     poll every 20 s while the tab is visible, and refresh on focus and after an action of this user. */
+  const loadNotifications = useCallback(
+    () =>
+      fetchNotifications(role).then(
+        (items) => { setNotifications(items); setNotifError(''); },
+        (error) => setNotifError(error?.message || 'Notifications indisponibles.'),
+      ),
+    [role],
+  );
+
   useEffect(() => {
     let active = true;
-    fetchNotifications().then((items) => {
-      if (active) setNotifications(items);
-    });
+    const load = () => { if (active && document.visibilityState === 'visible') loadNotifications(); };
+    fetchNotifications(role).then(
+      (items) => { if (active) { setNotifications(items); setNotifError(''); } },
+      (error) => { if (active) setNotifError(error?.message || 'Notifications indisponibles.'); },
+    );
+    const timer = setInterval(load, 20000);
+    window.addEventListener('focus', load);
+    window.addEventListener('doxa:action-executed', load);
     return () => {
       active = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', load);
+      window.removeEventListener('doxa:action-executed', load);
     };
-  }, []);
+  }, [loadNotifications, role]);
 
   useEffect(() => {
     if (!isNotifOpen && !isLangOpen) return undefined;
@@ -79,17 +101,24 @@ export function Header({ pageTitleOverride }) {
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   async function handleNotificationClick(notif) {
-    const updated = await markNotificationAsRead(notif.id);
-    setNotifications(updated);
     setIsNotifOpen(false);
-    if (notif.path) {
-      navigate(notif.path);
+    if (notif.path) navigate(notif.path);
+    if (notif.read) return;
+    try {
+      setNotifications(await markNotificationAsRead(notif.id, role));
+      setNotifError('');
+    } catch (error) {
+      setNotifError(error?.message || 'Impossible de marquer la notification comme lue.');
     }
   }
 
   async function handleMarkAllRead() {
-    const updated = await markAllNotificationsAsRead();
-    setNotifications(updated);
+    try {
+      setNotifications(await markAllNotificationsAsRead(role));
+      setNotifError('');
+    } catch (error) {
+      setNotifError(error?.message || 'Impossible de marquer les notifications comme lues.');
+    }
   }
 
   return (
@@ -196,8 +225,17 @@ export function Header({ pageTitleOverride }) {
                 ) : null}
               </div>
 
+              {notifError ? (
+                <div className="rc-header__notif-error" role="alert">
+                  <span>Notifications indisponibles : {notifError}</span>
+                  <button type="button" className="rc-header__mark-all" onClick={loadNotifications}>
+                    Réessayer
+                  </button>
+                </div>
+              ) : null}
+
               {notifications.length === 0 ? (
-                <p className="rc-header__notif-empty">{t('common.noNotifications')}</p>
+                notifError ? null : <p className="rc-header__notif-empty">{t('common.noNotifications')}</p>
               ) : (
                 <ul className="rc-header__notif-list">
                   {notifications.map((notif) => (
@@ -216,7 +254,7 @@ export function Header({ pageTitleOverride }) {
                           ) : null}
                         </div>
                         <p className="rc-header__notif-desc">{notif.description}</p>
-                        <span className="rc-header__notif-time">{notif.time}</span>
+                        <span className="rc-header__notif-time" title={notif.at || undefined}>{notif.time}</span>
                       </button>
                     </li>
                   ))}

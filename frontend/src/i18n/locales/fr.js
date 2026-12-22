@@ -89,7 +89,7 @@ export const fr = {
   dashboard: {
     hello: 'Bonjour',
     helloName: 'Bonjour, {{name}}',
-    responsableSubtitle: "Pilotez vos demandes de recrutement, verrouillez vos grilles d'évaluation et suivez l'avancement sur les 9 étapes.",
+    responsableSubtitle: "Pilotez vos demandes de recrutement, donnez votre avis sur les présélections et suivez l'avancement sur les 9 étapes.",
     evalGridsBtn: "Grilles d'évaluation",
     activeFiles: 'Dossiers actifs',
     activeFilesHint: 'Sur le workflow en 9 étapes',

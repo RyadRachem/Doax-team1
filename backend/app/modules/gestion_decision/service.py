@@ -707,15 +707,10 @@ def validate_decision(
         d.hr_validated_by, d.hr_validated_at = actor.id, now
     else:
         d.manager_validated_by, d.manager_validated_at = actor.id, now
+    # Both sides approved this exact version. Candidates keep their status until HR officially records the
+    # decision (close_request): validation alone never hires or rejects anyone.
     engine.move_decision(d, "validated")
     selected = set(d.application_ids or [])
-    for app, _c in _applications(db, req):
-        if app.public_id in selected:
-            engine.move_application(db, app, "hired", actor.id, "final_decision")
-        elif app.status in ("evaluated", "shortlisted"):
-            engine.move_application(db, app, "rejected", actor.id, "not_selected")
-            app.decision_reason = "Non retenu(e) à l'issue de la décision finale"
-            app.decided_by, app.decided_at = actor.id, now
     db.flush()
     db.refresh(d)
     audit.record(
@@ -733,7 +728,8 @@ def validate_decision(
         "decision_validated",
         "decision",
         d.public_id,
-        f"La décision finale pour « {_title(req)} » est validée par les RH et le manager.",
+        f"La décision finale pour « {_title(req)} » est approuvée par les RH et le manager : "
+        "elle attend son enregistrement officiel par la DRH.",
     )
     return _decision_out(db, req, d)
 
@@ -871,21 +867,57 @@ def list_complementary(db: Session, scope: Scope, request_public_id: str) -> lis
 
 
 def close_request(
-    db: Session, scope: Scope, actor: User, request_public_id: str, version: int
+    db: Session,
+    scope: Scope,
+    actor: User,
+    request_public_id: str,
+    version: int,
+    justification: str | None = None,
 ) -> RequestStateOut:
+    """HR's official record of the decision both sides approved: candidates are hired or not selected
+    here, exactly once (the request version check and the closed state refuse a second call)."""
     req = get_request(db, scope, request_public_id, lock=True)
     engine.require_stage(req, 9)
     check_version(req, version)
-    d = _open_decision(db, req)
+    d = _open_decision(db, req, lock=True)
     if d is None or d.status != "validated":
         raise AppError(
             409, "decision_not_validated", "The final decision must be validated by HR and manager"
         )
+    now = utcnow()
+    selected = set(d.application_ids or [])
+    for app, _c in _applications(db, req):
+        if app.public_id in selected:
+            engine.move_application(db, app, "hired", actor.id, "final_decision")
+        elif app.status in ("evaluated", "shortlisted"):
+            engine.move_application(db, app, "rejected", actor.id, "not_selected")
+            app.decision_reason = "Non retenu(e) à l'issue de la décision finale"
+            app.decided_by, app.decided_at = actor.id, now
     req.closure_kind = "completed"
-    req.closed_at = utcnow()
+    req.closed_at = now
     engine.apply(db, "request", req, "close", actor, reason="final_decision")
     db.flush()
     db.refresh(req)
+    audit.record(
+        db,
+        actor_id=actor.id,
+        action="decision_recorded",
+        entity_type="decision",
+        entity_id=d.public_id,
+        after={"kind": d.kind, "applications": sorted(selected),
+               "justification": (justification or d.justification or "")[:2000]},
+    )
+    outcome = ("aucun candidat retenu" if d.kind == "hire_nobody"
+               else f"{len(selected)} candidat(s) retenu(s)")
+    notify(
+        db,
+        ({req.manager_id} | active_role_ids(db, Role.HR) | assigned_ids(db, req.id, "recruiter"))
+        - {actor.id},
+        "decision_recorded",
+        "request",
+        req.public_id,
+        f"La DRH a enregistré la décision finale pour « {_title(req)} » : {outcome}.",
+    )
     return state_out(req)
 
 

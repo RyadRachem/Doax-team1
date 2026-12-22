@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarClock, MapPin, Video, ClipboardEdit, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { CalendarClock, MapPin, Video, ClipboardEdit, AlertTriangle, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
 import { Card } from '../../components/Card.jsx';
 import { Button } from '../../components/Button.jsx';
 import { StatusBadge } from '../../components/StatusBadge.jsx';
@@ -7,15 +8,22 @@ import { EmptyState } from '../../components/EmptyState.jsx';
 import { DashboardWelcome, KpiCard } from '../../components/DashboardWidgets.jsx';
 import { useAuth } from '../../auth/useAuth.js';
 import { useRecruitmentStore } from '../../services/recruitmentService.js';
+import { demo } from '../../services/agentApi.js';
+import { frDay } from '../../utils/frDate.js';
+import { InterviewPreparation } from '../../components/assessor/InterviewPreparation.jsx';
+import { useMyKits } from '../../components/assessor/useMyKits.js';
 
 export default function OperationnelInterviewsPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { interviews, evaluations } = useRecruitmentStore();
 
-  const myInterviews = interviews.filter(
-    (item) => !user?.name || item.evaluators.includes(user.name),
-  );
+  const [openPrep, setOpenPrep] = useState('');
+  const kitState = useMyKits(!demo);
+  // Live: the backend already returns only this assessor's interviews (its list carries no panel names).
+  const myInterviews = demo
+    ? interviews.filter((item) => !user?.name || item.evaluators.includes(user.name))
+    : interviews;
   const myEvalIds = new Set(myInterviews.map((i) => i.id));
   const pendingEvalsCount = evaluations.filter(
     (e) => myEvalIds.has(e.interviewId) && e.status !== 'submitted',
@@ -56,6 +64,7 @@ export default function OperationnelInterviewsPage() {
           hint="Brouillons ou en attente"
           icon={ClipboardEdit}
           accent="purple"
+          to="/evaluations"
         />
         <KpiCard
           label="Évaluations soumises"
@@ -63,6 +72,7 @@ export default function OperationnelInterviewsPage() {
           hint="Fiches verrouillées"
           icon={CheckCircle2}
           accent="success"
+          to="/evaluations"
         />
       </div>
 
@@ -78,7 +88,8 @@ export default function OperationnelInterviewsPage() {
         <div className="rc-stack">
           {myInterviews.map((interview) => {
             const evalSheet = evaluations.find((e) => e.interviewId === interview.id);
-            const isVideo = interview.modality.toLowerCase().includes('visio');
+            const place = interview.modality || interview.location || 'Lieu à confirmer';
+            const isVideo = place.toLowerCase().includes('visio');
 
             return (
               <Card key={interview.id}>
@@ -104,18 +115,31 @@ export default function OperationnelInterviewsPage() {
                       />
                     </div>
                     <p className="rc-muted">
-                      {interview.recruitmentTitle} · {interview.type}
+                      {[interview.recruitmentTitle || interview.jobTitle, interview.type].filter(Boolean).join(' · ')}
                     </p>
                   </div>
 
                   <div className="rc-row">
-                    <Link to={`/recrutements/${interview.recruitmentId}`} className="rc-link">
-                      Dossier {interview.recruitmentId}
-                    </Link>
+                    {interview.recruitmentId ? (
+                      <Link to={`/recrutements/${interview.recruitmentId}`} className="rc-link">
+                        Voir le recrutement
+                      </Link>
+                    ) : null}
+                    {!demo ? (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        icon={openPrep === interview.id ? ChevronUp : ChevronDown}
+                        aria-expanded={openPrep === interview.id}
+                        onClick={() => setOpenPrep(openPrep === interview.id ? '' : interview.id)}
+                      >
+                        Préparer l’entretien
+                      </Button>
+                    ) : null}
                     <Button
                       variant="primary"
                       size="sm"
-                      onClick={() => navigate('/evaluations')}
+                      onClick={() => navigate(`/evaluations?fiche=${encodeURIComponent(interview.id)}`)}
                     >
                       {evalSheet?.locked ? 'Consulter la fiche' : 'Évaluer'}
                     </Button>
@@ -132,11 +156,11 @@ export default function OperationnelInterviewsPage() {
                 <div className="rc-row" style={{ marginTop: 'var(--space-4)' }}>
                   <span className="rc-pill">
                     <CalendarClock size={14} aria-hidden="true" />
-                    {interview.date} à {interview.time} ({interview.durationMinutes} min)
+                    {frDay(interview.date)} à {interview.time} ({interview.durationMinutes} min)
                   </span>
                   <span className="rc-pill">
                     {isVideo ? <Video size={14} aria-hidden="true" /> : <MapPin size={14} aria-hidden="true" />}
-                    {interview.modality}
+                    {place}
                   </span>
                 </div>
 
@@ -152,6 +176,12 @@ export default function OperationnelInterviewsPage() {
                     ))}
                   </div>
                 </div>
+                {!demo && openPrep === interview.id ? (
+                  <InterviewPreparation
+                    interviewId={interview.id}
+                    kits={{ ...kitState, kit: kitState.kits?.get(interview.id) }}
+                  />
+                ) : null}
               </Card>
             );
           })}

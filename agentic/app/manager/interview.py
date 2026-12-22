@@ -11,9 +11,10 @@ Each manager message goes through the same steps:
 
 import json
 import logging
+import re
 import threading
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
@@ -30,8 +31,10 @@ from app.schemas.conversation import (
     AssistantTurn,
     ConversationState,
     ConversationStatus,
+    DraftReview,
     Gap,
     Message,
+    SavedDraftOut,
     SubmitCompletions,
     SubmitOut,
 )
@@ -64,16 +67,20 @@ GREETING = {
           "and I'll help you complete the request before it goes to HR.",
 }
 READY = {
-    "fr": "J'ai tout ce qu'il faut pour la DRH. Cliquez sur « Envoyer à la DRH » pour relire la demande avant "
+    "fr": "J'ai tout ce qu'il faut pour la DRH. Cliquez sur « J'ai terminé — revoir ma demande » pour relire la demande avant "
           "l'envoi, ou continuez à la préciser ici.",
     "en": "I have everything HR needs. Click \"Send to HR\" to review the request before it is sent, "
           "or keep refining it here.",
 }
 NOT_READY = {
-    "fr": "Cliquez sur « Envoyer à la DRH » pour relire la demande : vous pourrez y compléter les derniers "
+    "fr": "Cliquez sur « J'ai terminé — revoir ma demande » pour relire la demande : vous pourrez y compléter les derniers "
           "détails avant de l'envoyer, ou continuer à la préciser ici.",
     "en": "Click \"Send to HR\" to review the request: you can fill in the last details there before "
           "sending it, or keep refining it here.",
+}
+DRAFT_SAVED = {
+    "fr": "Brouillon enregistré : vous le retrouvez dans « Mes demandes ». Il n'est pas encore envoyé à la DRH.",
+    "en": "Draft saved: you will find it in \"My requests\". It has not been sent to HR yet.",
 }
 SENT = {
     "fr": "Votre demande a été envoyée à la DRH (référence {ref}). Vous serez notifié de sa décision.",
@@ -112,6 +119,73 @@ def complete_draft(draft: RecruitmentDraft, completions: SubmitCompletions | Non
     for skill in d.skills:
         if skill.category is None:
             skill.category = SkillCategory.nice_to_have
+    return d
+
+
+TO_CONFIRM = "À préciser avec la DRH"
+_MANY_PLACES = re.compile(r"[,;/+]|\b(?:and|et|or|ou)\b", re.I)
+_MONTHS = {"janvier": 1, "fevrier": 2, "février": 2, "mars": 3, "avril": 4, "mai": 5, "juin": 6, "juillet": 7,
+           "aout": 8, "août": 8, "septembre": 9, "octobre": 10, "novembre": 11, "decembre": 12, "décembre": 12}
+
+
+def _exact_day(text: str | None, today: date) -> tuple[str, bool]:
+    """(ISO day, exact?). « février 2027 » gives its first day; nothing usable gives today + 30 days."""
+    value = (text or "").strip()
+    try:
+        if date.fromisoformat(value).isoformat() == value:
+            return value, True
+    except ValueError:
+        pass
+    found = re.search(r"(" + "|".join(_MONTHS) + r")\s+(\d{4})", value.lower())
+    if found:
+        return date(int(found[2]), _MONTHS[found[1]], 1).isoformat(), False
+    return (today + timedelta(days=30)).isoformat(), False
+
+
+def ready_for_hr(draft: RecruitmentDraft, unrated: set[str], today: date | None = None) -> RecruitmentDraft:
+    """The manager clicked « Envoyer à la DRH »: the request leaves now, even incomplete.
+
+    The backend refuses a request without missions, place, headcount, exact start date or an indispensable
+    skill. Each gap gets a provisional value and is listed for HR in the additional information, so HR knows
+    what to clarify (and can return the request). Nothing is presented as something the manager said.
+    """
+    d = draft.model_copy(deep=True)
+    today = today or date.today()
+    todo = []
+    if not (d.job_title or "").strip():
+        d.job_title, _ = "Poste à préciser", todo.append("l'intitulé du poste")
+    if not [line for line in d.responsibilities if line.strip()]:
+        d.responsibilities = [TO_CONFIRM + "."]
+        todo.append("les missions")
+    if not d.headcount:
+        d.headcount, _ = 1, todo.append("le nombre de postes (1 par défaut)")
+    place = (d.location or "").strip()
+    if not place:
+        d.location, _ = TO_CONFIRM, todo.append("le lieu de travail")
+    elif _MANY_PLACES.search(place):
+        d.location = _MANY_PLACES.split(place)[0].strip() or TO_CONFIRM
+        todo.append(f"la répartition entre les lieux indiqués « {place} »")
+    day, exact = _exact_day(d.start_date, today)
+    if not exact:
+        said = (d.start_date or "").strip()
+        todo.append(f"la date de démarrage (indiquée : « {said} », retenue provisoirement : {day})" if said
+                    else f"la date de démarrage (provisoire : {day})")
+        d.start_date = day
+    if d.reason is None:
+        todo.append("le motif du recrutement")
+    if not any(s.category == SkillCategory.must_have for s in d.skills):
+        # Skills the manager listed without a priority are what the job needs; else the first one listed.
+        promoted = [s for s in d.skills if normalize(s.name) in unrated] or d.skills[:1]
+        for s in promoted:
+            s.category = SkillCategory.must_have
+        if not d.skills:
+            names = [t for t in d.tools if t.strip()][:5]
+            d.skills = [SkillRequirement(name=n, category=SkillCategory.must_have) for n in names] or [
+                SkillRequirement(name="Compétences à préciser avec la DRH", category=SkillCategory.must_have)]
+        todo.append("la priorité des compétences (indispensable / souhaitable)")
+    if todo:
+        note = "Points à préciser avec la DRH (complétés provisoirement à l'envoi) : " + " ; ".join(todo) + "."
+        d.additional_info = "\n\n".join(x for x in ((d.additional_info or "").strip(), note) if x)[:5000]
     return d
 
 
@@ -263,8 +337,69 @@ class RequestAssistant:
 
     # ---- sending to HR ----
 
+    # ---- structured review form ----
+
+    @staticmethod
+    def _accept_edit(draft: RecruitmentDraft) -> RecruitmentDraft:
+        """The manager's own edits: kept as typed, only blank entries are dropped."""
+        d = draft.model_copy(deep=True)
+        d.skills = [sk for sk in d.skills if (sk.name or "").strip()]
+        for sk in d.skills:
+            sk.name = sk.name.strip()
+        d.responsibilities = [line.strip() for line in d.responsibilities if line and line.strip()]
+        d.languages = [x.strip() for x in d.languages if x and x.strip()]
+        d.tools = [x.strip() for x in d.tools if x and x.strip()]
+        return d
+
+    def _draft_review(self, state: ConversationState) -> DraftReview:
+        completed = complete_draft(state.draft, None)  # what a submission would send
+        issues = self._submission_issues(completed)
+        review = build_review(completed)
+        blocking = review.missing + [_ISSUE_TEXT[i] for i in issues if i in _ISSUE_TEXT]
+        return DraftReview(draft=state.draft, blocking=blocking, warnings=review.warnings,
+                           can_submit=not blocking, backend_request_id=state.backend_request_id)
+
+    def review_draft(self, user: UserContext, conversation_id: str) -> DraftReview:
+        state = self.store.get(conversation_id, user.user_id)
+        return self._draft_review(state)
+
+    def update_draft(self, user: UserContext, conversation_id: str, draft: RecruitmentDraft) -> DraftReview:
+        """Save the form's edits on the conversation: going back to the chat keeps them."""
+        with self._locks[conversation_id]:
+            state = self.store.get(conversation_id, user.user_id)
+            if state.status == ConversationStatus.submitted:
+                raise InvalidStateError("Cette demande a déjà été envoyée à la DRH.")
+            state.draft = self._accept_edit(draft)
+            if state.draft.job_title:
+                state.title = state.draft.job_title[:120]
+            self.store.save(state)
+            return self._draft_review(state)
+
+    def save_draft(self, user: UserContext, conversation_id: str,
+                   draft: RecruitmentDraft | None = None) -> SavedDraftOut:
+        """Save the request as a backend draft (visible in "Mes demandes"), without sending it to HR."""
+        with self._locks[conversation_id]:
+            state = self.store.get(conversation_id, user.user_id)
+            if state.status == ConversationStatus.submitted:
+                raise InvalidStateError("Cette demande a déjà été envoyée à la DRH.")
+            if draft is not None:
+                state.draft = self._accept_edit(draft)
+                if state.draft.job_title:
+                    state.title = state.draft.job_title[:120]
+            self.store.save(state)
+            save = getattr(self.backend, "save_request_draft", None)
+            if not callable(save):
+                raise InvalidStateError("L'enregistrement en brouillon n'est pas disponible avec ce backend.")
+            row = save(user, state.draft, state.backend_request_id)
+            state.backend_request_id = row["id"]
+            self.store.save(state)
+            self.store.add_message(conversation_id, "assistant",
+                                   DRAFT_SAVED.get(state.language, DRAFT_SAVED["fr"]))
+            return SavedDraftOut(request_id=row["id"], status=row.get("status") or "draft")
+
     def submit(self, user: UserContext, conversation_id: str, confirm: bool,
-               completions: SubmitCompletions | None = None) -> SubmitOut:
+               completions: SubmitCompletions | None = None,
+               draft: RecruitmentDraft | None = None) -> SubmitOut:
         if not confirm:
             raise InvalidStateError("L'envoi doit être confirmé par le responsable.")
         with self._locks[conversation_id]:
@@ -275,17 +410,31 @@ class RequestAssistant:
                 return SubmitOut(request_id=existing.request_id, status=existing.status,
                                  review=existing.review, briefing=existing.briefing)
 
-            state.draft = complete_draft(state.draft, completions)
+            if draft is not None:
+                state.draft = self._accept_edit(draft)
+            unrated = {normalize(s.name) for s in state.draft.skills if s.category is None}
+            # The click on « Envoyer à la DRH » sends: gaps are marked for HR instead of blocking the manager.
+            state.draft = ready_for_hr(complete_draft(state.draft, completions), unrated)
             review = build_review(state.draft)
             if not review.complete:
+                self.store.save(state)  # keep the manager's edits even when something is still missing
                 raise InvalidStateError("Il manque encore : " + ", ".join(review.missing) + ".")
 
             briefing = build_hr_briefing(state.draft, user, self.backend)
             request = SubmittedRequest(
-                request_id="", manager_id=user.user_id, conversation_id=state.id, draft=state.draft,
-                review=review, briefing=briefing,
+                request_id=state.backend_request_id or "", manager_id=user.user_id, conversation_id=state.id,
+                draft=state.draft, review=review, briefing=briefing,
                 submitted_at=datetime.now(UTC).isoformat(timespec="seconds"))
-            request_id = self.backend.submit_hiring_request(user, request)
+            create = getattr(self.backend, "create_or_update_request", None)
+            if callable(create):
+                row = create(user, state.draft, state.backend_request_id)
+                # Remember the backend request before submitting it: if the submission fails, the retry submits
+                # this same request instead of creating a second one.
+                state.backend_request_id = row["id"]
+                self.store.save(state)
+                request_id = self.backend.submit_request(user, row)
+            else:
+                request_id = self.backend.submit_hiring_request(user, request)
 
             state.status = ConversationStatus.submitted
             state.submitted_request_id = request_id

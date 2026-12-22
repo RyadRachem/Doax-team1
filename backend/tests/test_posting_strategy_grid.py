@@ -322,13 +322,24 @@ def test_grid_only_after_approval(client, w):
 
 def test_grid_roles_and_scope(client, w, make_user, auth):
     assert client.put(url(w, "/grid"), json=GRID, headers=w["h"]["h"]).status_code == 403
-    assert client.put(url(w, "/grid"), json=GRID, headers=w["h"]["r"]).status_code == 403
     assert (
         client.put(url(w, "/grid"), json=GRID, headers=auth(make_user(Role.MANAGER))).status_code
         == 404
     )
+    # A recruiter who is not assigned to this job does not see it.
+    assert (
+        client.put(url(w, "/grid"), json=GRID, headers=auth(make_user(Role.RECRUITER))).status_code
+        == 404
+    )
     assert client.get(url(w, "/grid"), headers=auth(make_user(Role.ASSESSOR))).status_code == 403
     assert client.get(url(w, "/grid"), headers=w["h"]["m"]).status_code == 404  # none yet
+
+
+def test_assigned_recruiter_builds_the_grid(client, w):
+    r = client.put(url(w, "/grid"), json=GRID, headers=w["h"]["r"])
+    assert r.status_code == 200 and r.json()["version_no"] == 1
+    assert client.get(url(w, "/grid"), headers=w["h"]["m"]).json()["id"] == r.json()["id"]
+    assert client.get(url(w, "/grid/versions"), headers=w["h"]["r"]).status_code == 200
 
 
 @pytest.mark.parametrize(

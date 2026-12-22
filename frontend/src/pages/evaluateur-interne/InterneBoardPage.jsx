@@ -12,6 +12,7 @@ import {
 } from '../../components/DashboardWidgets.jsx';
 import { useAuth } from '../../auth/useAuth.js';
 import { useRecruitmentStore } from '../../services/recruitmentService.js';
+import { displayRef } from '../../utils/displayRef';
 
 export default function InterneBoardPage() {
   const navigate = useNavigate();
@@ -64,6 +65,7 @@ export default function InterneBoardPage() {
           hint="Tous dossiers confondus"
           icon={Calendar}
           accent="navy"
+          to="/planning"
         />
         <KpiCard
           label="Conflits détectés"
@@ -71,6 +73,7 @@ export default function InterneBoardPage() {
           hint="À reprogrammer rapidement"
           icon={AlertTriangle}
           accent="warning"
+          to="/planning"
         />
         <KpiCard
           label="Fiches non soumises"
@@ -78,6 +81,7 @@ export default function InterneBoardPage() {
           hint="Brouillons ou manquantes"
           icon={ListChecks}
           accent="purple"
+          to="/suivi-evaluations"
         />
         <KpiCard
           label="Dossiers en évaluation"
@@ -85,6 +89,7 @@ export default function InterneBoardPage() {
           hint="Étape 5 et plus"
           icon={ClipboardCheck}
           accent="success"
+          to="/plans-d-evaluation"
         />
       </div>
 
@@ -135,7 +140,7 @@ export default function InterneBoardPage() {
                       const doneEvals = recEvals.filter((e) => e.status === 'submitted').length;
                       return (
                         <tr key={rec.id} className="rc-table__row-hover">
-                          <td><strong>{rec.id}</strong></td>
+                          <td><strong title={rec.id}>{displayRef(rec.id)}</strong></td>
                           <td>{rec.title}</td>
                           <td>
                             <StatusBadge

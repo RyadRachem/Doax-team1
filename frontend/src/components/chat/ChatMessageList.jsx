@@ -67,7 +67,7 @@ function ConfirmationCard({ message, actor, onResolved, onApplyDraft = null }) {
   const resolution = message.resolution || null;
   const isResolved = Boolean(resolution);
 
-  function handleConfirm() {
+  async function handleConfirm() {
     if (isResolved || busy) return;
     if (!reason.trim()) {
       setError('Le motif / la justification est obligatoire pour confirmer cette proposition.');
@@ -76,7 +76,7 @@ function ConfirmationCard({ message, actor, onResolved, onApplyDraft = null }) {
     setBusy(true);
     setError('');
     try {
-      const response = confirmAiProposal({
+      const response = await confirmAiProposal({
         actionType: action.actionType,
         payload: action.payload,
         reason,

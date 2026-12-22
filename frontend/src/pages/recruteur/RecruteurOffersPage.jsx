@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Save, Send } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ClipboardList, Save, Send, Users } from 'lucide-react';
 import { Card } from '../../components/Card.jsx';
 import { Button } from '../../components/Button.jsx';
 import { EmptyState } from '../../components/EmptyState.jsx';
@@ -13,14 +14,27 @@ import {
   submitPosting,
   useRecruitmentStore,
 } from '../../services/recruitmentService.js';
+import { guardSubmit } from '../../components/guardSubmit.js';
+import { joinMeta } from '../../utils/displayRef';
+
+const TIER_LABEL = { must_have: 'Indispensable', learnable: 'Apprenable après embauche', nice_to_have: 'Souhaitable' };
+
+/** The offer's profile, written from the recruiter's grid (heaviest criteria first), else from the request. */
+function profileFromGrid(rec) {
+  const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  const tierOf = new Map((rec.skills || []).map((s) => [fold(s.name), s.tier]));
+  const criteria = [...(rec.gridVersions?.[0]?.skills || [])].sort((a, b) => (b.weight || 0) - (a.weight || 0));
+  const lines = criteria.length
+    ? criteria.map((c) => `• ${c.name}${tierOf.get(fold(c.name)) ? ` (${TIER_LABEL[tierOf.get(fold(c.name))]})` : ''}`)
+    : (rec.skills || []).map((s) => `• ${s.name}${TIER_LABEL[s.tier] ? ` (${TIER_LABEL[s.tier]})` : ''}`);
+  return [rec.experience ? `Expérience : ${rec.experience}` : '', ...lines].filter(Boolean).join('\n');
+}
 
 function defaultPostingContent(rec) {
   return {
     title: rec.posting?.content?.title || rec.title || '',
     responsibilities: rec.posting?.content?.responsibilities || rec.justification || '',
-    profile:
-      rec.posting?.content?.profile ||
-      (rec.skills || []).map((s) => s.name).join(', '),
+    profile: rec.posting?.content?.profile || profileFromGrid(rec),
     terms:
       rec.posting?.content?.terms ||
       `${rec.contractType || 'CDI'} · ${rec.location || 'Alger'}`,
@@ -46,7 +60,9 @@ export default function RecruteurOffersPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
   const { recruitments } = useRecruitmentStore();
-  const [selectedId, setSelectedId] = useState(recruitments[0]?.id ?? '');
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const [selectedId, setSelectedId] = useState(params.get('id') || recruitments[0]?.id || '');
   const [postingDrafts, setPostingDrafts] = useState({});
   const [summaryDraft, setSummaryDraft] = useState({});
   const [channelsDraft, setChannelsDraft] = useState({});
@@ -66,6 +82,8 @@ export default function RecruteurOffersPage() {
   const postingContent = postingDrafts[rec.id] ?? defaultPostingContent(rec);
   const summary = summaryDraft[rec.id] ?? rec.strategy?.summary ?? rec.justification ?? '';
   const channels = channelsDraft[rec.id] ?? defaultChannels(rec);
+  // The grid comes first (stage 3, after HR approval); an offer already submitted keeps its course.
+  const needsGrid = !rec.gridVersion && !['waiting', 'approved'].includes(rec.posting?.status);
 
   function updatePostingField(field, value) {
     setPostingDrafts((prev) => ({
@@ -87,29 +105,33 @@ export default function RecruteurOffersPage() {
     setChannelsDraft((prev) => ({ ...prev, [rec.id]: next }));
   }
 
-  function handleSavePostingDraft() {
+  async function handleSavePostingDraft() {
     try {
-      savePostingDraft({
+      await savePostingDraft({
         id: rec.id,
         content: postingContent,
         actor: user || 'Inès Mansouri',
       });
-      showToast({ message: `Brouillon d'offre enregistré pour ${rec.id}.`, tone: 'info' });
+      showToast({ message: `Brouillon d'offre enregistré pour « ${rec.title} ».`, tone: 'info' });
     } catch (err) {
       showToast({ message: err?.message || 'Impossible d’enregistrer le brouillon.', tone: 'error' });
     }
   }
 
-  function handleSubmitPosting(e) {
+  async function handleSubmitPosting(e) {
     e.preventDefault();
+    if (needsGrid) {
+      showToast({ message: 'Construisez d’abord la grille d’évaluation : l’offre est rédigée à partir de ses critères.', tone: 'error' });
+      return;
+    }
     try {
-      submitPosting({
+      await submitPosting({
         id: rec.id,
         content: postingContent,
         actor: user || 'Inès Mansouri',
       });
       showToast({
-        message: `Offre ${rec.id} soumise à la DRH pour validation (étape 3).`,
+        message: `Offre « ${rec.title} » soumise à la DRH pour validation (étape 3).`,
         tone: 'success',
       });
     } catch (err) {
@@ -117,7 +139,7 @@ export default function RecruteurOffersPage() {
     }
   }
 
-  function handleSubmitStrategy(e) {
+  async function handleSubmitStrategy(e) {
     e.preventDefault();
     if (channels.length === 0) {
       showToast({ message: 'Sélectionnez au moins un canal de recherche.', tone: 'error' });
@@ -133,7 +155,7 @@ export default function RecruteurOffersPage() {
     }
 
     try {
-      submitOfferStrategy({
+      await submitOfferStrategy({
         id: rec.id,
         summary: summary.trim(),
         channels,
@@ -198,10 +220,35 @@ export default function RecruteurOffersPage() {
                 />
               </div>
               <p className="rc-muted">
-                {rec.id} · {rec.location} · Étape {rec.currentStep}/9
+                {joinMeta(rec.location, `Étape ${rec.currentStep}/9`)}
               </p>
             </div>
           </div>
+
+          {needsGrid ? (
+            <div className="rc-alert rc-alert--warning" style={{ marginBottom: 'var(--space-4)' }}>
+              <span>
+                <strong>Étape 1 : la grille d&apos;évaluation.</strong> Pondérez d&apos;abord les exigences du manager ;
+                l&apos;offre est ensuite rédigée à partir de cette grille.
+              </span>
+              <Button size="sm" variant="secondary" icon={ClipboardList}
+                onClick={() => navigate(`/grilles-evaluation?id=${encodeURIComponent(rec.id)}`)}>
+                Construire la grille
+              </Button>
+            </div>
+          ) : null}
+
+          {postingStatus === 'approved' && [5, 6].includes(rec.currentStep) ? (
+            <div className="rc-alert rc-alert--info" style={{ marginBottom: 'var(--space-4)' }}>
+              <span>
+                Offre validée et diffusée : les CV reçus sont filtrés selon les exigences du manager.
+              </span>
+              <Button size="sm" variant="primary" icon={Users}
+                onClick={() => navigate(`/candidatures?id=${encodeURIComponent(rec.id)}`)}>
+                Examiner les CV filtrés
+              </Button>
+            </div>
+          ) : null}
 
           {rec.posting?.drhComment ? (
             <div className="rc-alert rc-alert--info" style={{ marginBottom: 'var(--space-4)' }}>
@@ -211,7 +258,7 @@ export default function RecruteurOffersPage() {
             </div>
           ) : null}
 
-          <form className="rc-stack" onSubmit={handleSubmitPosting}>
+          <form className="rc-stack" onSubmit={guardSubmit(handleSubmitPosting)}>
             <label className="rc-stack-sm">
               <span className="rc-kpi__label">Intitulé de l&apos;offre *</span>
               <input
@@ -250,7 +297,7 @@ export default function RecruteurOffersPage() {
               <Button type="button" variant="secondary" icon={Save} onClick={handleSavePostingDraft}>
                 Enregistrer brouillon
               </Button>
-              <Button type="submit" variant="primary" icon={Send}>
+              <Button type="submit" variant="primary" icon={Send} disabled={needsGrid}>
                 Soumettre l&apos;offre à la DRH
               </Button>
             </div>
@@ -287,7 +334,7 @@ export default function RecruteurOffersPage() {
             </div>
           ) : null}
 
-          <form className="rc-stack" onSubmit={handleSubmitStrategy}>
+          <form className="rc-stack" onSubmit={guardSubmit(handleSubmitStrategy)}>
             <label className="rc-stack-sm">
               <span className="rc-kpi__label">Note de stratégie globale</span>
               <textarea

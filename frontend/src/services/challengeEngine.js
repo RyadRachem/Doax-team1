@@ -1,6 +1,7 @@
 import { EVALUATOR_PROFILES } from '../data/seed/evaluations.js';
 import { addDaysIso, todayIso } from './store.js';
 import { findSlotConflicts } from './workflow/evaluations.js';
+import { demo } from './agentApi.js';
 
 export const SKILL_TIERS = {
   MUST_HAVE: "Indispensable à l'arrivée",
@@ -298,10 +299,16 @@ export function screenCandidatesByQuery({ query = '', candidates = [], recruitme
       );
       const level = ev?.level || 'Aucune preuve';
       const requiredLevel = resolveReqSkillLevel(reqSkill);
+      // Live mode: only the backend's own quotation and page, never a sentence picked from the summary.
+      const quoted = (cand.evidence || []).find((e) => sameLabel(e.skill, reqSkill.name) && e.quote);
       const { passage, pageRef } =
         level === 'Aucune preuve'
           ? { passage: 'Aucune preuve détectée dans le CV pour ce critère.', pageRef: '—' }
-          : extractPassageAndPage(cand, reqSkill.name);
+          : quoted
+            ? { passage: quoted.quote, pageRef: quoted.page ? `Page ${quoted.page}` : 'Page non précisée' }
+            : demo
+              ? extractPassageAndPage(cand, reqSkill.name)
+              : { passage: 'Niveau issu de l’import du CV, sans passage cité.', pageRef: 'Non localisé' };
 
       return {
         skill: reqSkill.name,
@@ -584,6 +591,9 @@ export function proposeRescheduleOptions({
  * SCENARIO 4 — HR Decision Comparison Assistant (DRH)
  * ============================================================================ */
 
+// Case-insensitive label match that tolerates missing labels (live data can omit one).
+const sameLabel = (a, b) => Boolean(a) && Boolean(b) && String(a).toLowerCase() === String(b).toLowerCase();
+
 export function buildDecisionComparison({ recruitment, candidates = [], evaluations = [] }) {
   if (!recruitment) return null;
 
@@ -602,7 +612,7 @@ export function buildDecisionComparison({ recruitment, candidates = [], evaluati
       const criterionScores = candEvals
         .map((ev) => {
           const crit = (ev.criteria || []).find(
-            (c) => c.name.toLowerCase() === skill.name.toLowerCase(),
+            (c) => sameLabel(c.name, skill.name),
           );
           return crit
             ? {
@@ -618,7 +628,7 @@ export function buildDecisionComparison({ recruitment, candidates = [], evaluati
         .filter(Boolean);
 
       const evMatch = (cand.skillsEvidence || []).find(
-        (se) => se.skill.toLowerCase() === skill.name.toLowerCase(),
+        (se) => sameLabel(se.skill, skill.name),
       );
 
       return {
@@ -651,7 +661,7 @@ export function buildDecisionComparison({ recruitment, candidates = [], evaluati
     const missingMustHave = (recruitment.skills || []).filter((sk) => {
       if (resolveReqSkillLevel(sk) !== SKILL_TIERS.MUST_HAVE) return false;
       const ev = (cand.skillsEvidence || []).find(
-        (se) => se.skill.toLowerCase() === sk.name.toLowerCase(),
+        (se) => sameLabel(se.skill, sk.name),
       );
       return !ev || (EVIDENCE_TIER_RANK[ev.level] ?? 0) <= 1;
     });

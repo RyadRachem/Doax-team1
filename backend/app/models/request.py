@@ -68,6 +68,9 @@ class RecruitmentRequest(TimestampMixin, Base):
     reason_details: Mapped[str | None] = mapped_column(Text)
     start_date: Mapped[date | None] = mapped_column(Date, index=True)
     responsibilities: Mapped[str | None] = mapped_column(Text)
+    department: Mapped[str | None] = mapped_column(String(200))
+    experience: Mapped[str | None] = mapped_column(Text)
+    additional_info: Mapped[str | None] = mapped_column(Text)
     languages: Mapped[list] = mapped_column(JSON, default=list)
     tools: Mapped[list] = mapped_column(JSON, default=list)
     status: Mapped[str] = mapped_column(String(20), default="draft")
@@ -149,4 +152,6 @@ class RequestComment(Base):
     author_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     kind: Mapped[str] = mapped_column(String(10), default="comment")
     body: Mapped[str] = mapped_column(Text)
+    # Request version (number of submissions) the message refers to; None for older messages.
+    submission_no: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

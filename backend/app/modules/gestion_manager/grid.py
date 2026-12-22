@@ -1,4 +1,5 @@
-"""Evaluation grid: built by the manager after approval, locked at the first interview (R6)."""
+"""Evaluation grid: built by the assigned recruiter after HR approval (the manager may adjust
+it), locked at the first interview (R6)."""
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
@@ -190,7 +191,7 @@ def lock_grid(db: Session, req: RecruitmentRequest) -> EvaluationGrid:
     """Called when the first interview of the request is created."""
     grid = current_grid(db, req.id, lock=True)
     if grid is None:
-        raise conflict("grid_required", "The manager must build the evaluation grid first")
+        raise conflict("grid_required", "The recruiter must build the evaluation grid first")
     if grid.locked_at is None:
         grid.locked_at = utcnow()
     return grid

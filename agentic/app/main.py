@@ -1,13 +1,14 @@
 from contextlib import asynccontextmanager
 from collections.abc import Callable
 from datetime import date, datetime
+from pathlib import Path
 from app.actions.stage7 import ZONE
 
 from fastapi import FastAPI
 
 from app.actions.registry import build_actions
 from app.agents.kit_agent import KitAgent
-from app.api import assistant, hr, manager, orchestration, public_candidate
+from app.api import assistant, cv_search, hr, manager, orchestration, public_candidate
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.llm import get_agent_model
@@ -34,7 +35,7 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
                backend: BackendClient | None = None, chat_model_factory=None,
                kit_writer_factory: Callable[[], KitWriter] | None = None,
                today: Callable[[], date] = lambda: datetime.now(ZONE).date(), rag: RagClient | None = None,
-               auth_backend: RoleBackend | None = None) -> FastAPI:
+               auth_backend: RoleBackend | None = None, encoder_factory: Callable | None = None) -> FastAPI:
     """`llm`, `chat_model_factory`, `kit_writer_factory`, `backend`, `rag` and `today` can be replaced: that is how
     tests run without a network and on fixed dates."""
     settings = settings or get_settings()
@@ -50,6 +51,7 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
     opened = None
     if rag is None and settings.rag_mode == "hybrid":
         rag = opened = open_hybrid_rag(settings.rag_chroma_path, settings.rag_index_path)
+    cv_index = None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -58,6 +60,8 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
         finally:
             if opened is not None:
                 opened.close()
+            if cv_index is not None:
+                cv_index.close()
 
     app = FastAPI(title="Doxa agentic service", version="0.4.0", lifespan=lifespan)
     conversations = ConversationStore(settings.sqlite_path)
@@ -96,10 +100,23 @@ def create_app(settings: Settings | None = None, llm: AssistantLLM | None = None
     app.include_router(orchestration.router)
     app.include_router(public_candidate.router)
 
+    # Recruiter CV evidence search: Fadoua's guarded API under /evidence (/evidence/agent/evidence,
+    # /evidence/agent/tools/{request_id}) and the live indexing of the authorized CVs under /cv-search.
+    app.include_router(cv_search.router)
+    app.state.cv_index = None
+    if settings.cv_search_root:
+        from app.rag.embeddings import Encoder
+        from app.rag.guarded import create_app as evidence_app
+        from app.rag.live_index import LiveCvIndex
+        cv_index = LiveCvIndex(Path(settings.cv_search_root), (encoder_factory or Encoder)(), app.state.auth_backend)
+        app.state.cv_index = cv_index
+        app.mount("/evidence", evidence_app(app.state.auth_backend, store=cv_index.store, encoder=cv_index.encoder,
+                                            path=cv_index.path, audit_path=cv_index.root / "evidence_audit.sqlite3"))
+
     @app.get("/health", tags=["Health"])
     def health():
         return {"status": "ok", "backend_mode": settings.backend_mode, "orchestrator_mode": settings.orchestrator_mode,
-                "rag_mode": settings.rag_mode,
+                "rag_mode": settings.rag_mode, "cv_search_enabled": app.state.cv_index is not None,
                 "llm_provider": settings.llm_provider,
                 "llm_model": settings.model_name, "llm_configured": bool(settings.api_key)}
 

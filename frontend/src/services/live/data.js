@@ -49,7 +49,7 @@ async function quiet(promise, fallback = null) {
   }
 }
 
-async function allPages(path, pageSize = 100) {
+export async function allPages(path, pageSize = 100) {
   const items = [];
   for (let page = 1; page < 50; page += 1) {
     const sep = path.includes('?') ? '&' : '?';
@@ -122,11 +122,21 @@ function mapRequest(r, extra) {
   const step = WORKFLOW_STEPS.find((s) => s.step === r.stage);
   const positions = r.positions || [];
   const choice = decision ? (decision.kind === 'hire_nobody' ? NO_CANDIDATE : decision.application_ids?.[0] || null) : null;
-  const recorded = decision?.status === 'validated';
+  // Recorded = HR officially closed the case after both approvals (validation alone is not a record).
+  const recorded = decision?.status === 'validated' && r.status === 'closed';
+  // A refusal comes from the side that had not approved (the proposer's approval stays recorded).
+  const refusedByHr = decision?.status === 'refused' && !decision.hr_validated_at;
   return {
     id: r.id,
     title: r.title || '(sans titre)',
-    department: '',
+    department: r.department || '',
+    experience: r.experience || '',
+    additionalInfo: r.additional_info || '',
+    languages: r.languages || [],
+    tools: r.tools || [],
+    startDate: r.start_date || '',
+    positions,
+    submissions: r.submissions ?? null,
     location: positions.map((p) => p.location).filter(Boolean).join(', '),
     contractType: '',
     urgency: '',
@@ -135,7 +145,7 @@ function mapRequest(r, extra) {
     reasonDetail: r.reason_details || '',
     justification: r.responsibilities || '',
     skills: (r.skills || []).map((s) => ({
-      name: s.name, tier: TIER_FROM_CATEGORY[s.category] || 'nice_to_have', weight: weightByName.get(norm(s.name)) ?? 0,
+      category: s.category, name: s.name, tier: TIER_FROM_CATEGORY[s.category] || 'nice_to_have', weight: weightByName.get(norm(s.name)) ?? 0,
     })),
     gridVersions: mapGrid(grid, tierOf),
     gridVersion: grid ? `v${grid.version_no}` : null,
@@ -187,15 +197,18 @@ function mapRequest(r, extra) {
     } : { status: 'none', notes: '', compiledAt: null, submittedAt: null, submittedBy: null },
     finalDecision: {
       status: recorded ? 'recorded' : decision ? 'proposed' : 'idle',
-      drhVote: decision && (decision.hr_validated_at || decision.proposed_by) ? choice : null,
+      // Each side's vote comes only from its own explicit approval or refusal, never from proposed_by.
+      drhVote: decision?.hr_validated_at ? choice
+        : refusedByHr ? 'refused' : null,
       drhNote: decision?.justification || '',
       drhProposedAt: stamp(decision?.created_at),
-      responsableVote: decision?.manager_validated_at ? choice : decision?.status === 'refused' ? 'refused' : null,
+      responsableVote: decision?.manager_validated_at ? choice
+        : decision?.status === 'refused' && !refusedByHr ? 'refused' : null,
       responsableNote: decision?.refusal_reason || '',
       responsableVotedAt: stamp(decision?.manager_validated_at),
       chosenCandidateId: recorded ? choice : null,
       officialNote: recorded ? decision.justification || '' : '',
-      recordedAt: recorded ? stamp(decision.hr_validated_at || decision.manager_validated_at) : null,
+      recordedAt: recorded ? stamp(r.closed_at || r.updated_at) : null,
       recordedBy: null,
       history: [],
     },
@@ -263,6 +276,9 @@ const INTERVIEW_STATUS = {
   to_reschedule: 'needs_rescheduling', cancelled: 'cancelled',
 };
 
+// French labels; INTERVIEW_TYPE in actions.js maps them back to the backend codes.
+const INTERVIEW_TYPE_LABEL = { technical: 'Technique', hr: 'RH', situational: 'Mise en situation', manager: 'Manager' };
+
 function mapInterview(iv) {
   const start = local(iv.starts_at);
   const active = (iv.assessors || []).filter((a) => a.status !== 'withdrawn');
@@ -272,7 +288,7 @@ function mapInterview(iv) {
     recruitmentId: iv.request_id,
     candidateId: iv.application_id,
     candidateName: iv.candidate?.full_name || iv.candidate_name || '',
-    type: iv.type,
+    type: INTERVIEW_TYPE_LABEL[iv.type] || iv.type,
     date: start.date,
     time: start.time,
     durationMinutes: iv.duration_minutes || (iv.ends_at ? Math.round((new Date(iv.ends_at) - new Date(iv.starts_at)) / 60000) : 60),
@@ -283,7 +299,7 @@ function mapInterview(iv) {
     evaluators: names,
     assignedSkills: [...new Set(active.map((a) => a.skill_label).concat((iv.my_skills || []).map((s) => s.label)))].filter(Boolean),
     status: INTERVIEW_STATUS[iv.status] || iv.status,
-    candidateReply: iv.confirmed_at ? 'accepted' : 'pending',
+    candidateReply: iv.confirmed_at || iv.status === 'confirmed' ? 'accepted' : 'pending',
     hasConflict: iv.status === 'to_reschedule',
     conflictNote: iv.status === 'to_reschedule'
       ? (iv.assessors || []).filter((a) => a.status === 'withdrawn').map((a) => `${a.assessor_name} : ${a.withdrawal_reason || 'désistement'}`).join(' ; ')
@@ -300,12 +316,42 @@ function mapInterview(iv) {
 /* --------------------------------- load ---------------------------------- */
 
 let loading = null;
+let queued = null;
 
-/** Loads every collection for the signed-in user and replaces the store. */
+// Load status, so a failed load is shown as an error with a retry, never as empty data.
+const statusListeners = new Set();
+let liveStatus = { loading: false, error: '', loadedAt: 0 };
+function setLiveStatus(patch) {
+  liveStatus = { ...liveStatus, ...patch };
+  statusListeners.forEach((listener) => listener());
+}
+export function subscribeLiveStatus(listener) {
+  statusListeners.add(listener);
+  return () => statusListeners.delete(listener);
+}
+export function getLiveStatus() {
+  return liveStatus;
+}
+
+/**
+ * Loads every collection for the signed-in user and replaces the store.
+ * A call made while a load is running queues exactly one more load after it, so data written
+ * just before the call is never answered by a load that started earlier.
+ */
 export function loadLive(user) {
-  if (loading) return loading;
-  loading = doLoad(user).finally(() => { loading = null; });
-  return loading;
+  if (!loading) {
+    setLiveStatus({ loading: true });
+    loading = doLoad(user)
+      .then(() => setLiveStatus({ loading: false, error: '', loadedAt: Date.now() }))
+      .catch((error) => {
+        setLiveStatus({ loading: false, error: error?.message || 'Le serveur ne répond pas.' });
+        throw error;
+      })
+      .finally(() => { loading = null; });
+    return loading;
+  }
+  if (!queued) queued = loading.catch(() => {}).then(() => { queued = null; return loadLive(user); });
+  return queued;
 }
 
 async function doLoad(user) {
@@ -355,12 +401,17 @@ async function doLoad(user) {
       late && (role === 'recruiter' || role === 'hr' || role === 'manager') ? quiet(allPages(`${base}/applications`), []) : [],
       late && r.stage >= 7 && !isAssessor ? quiet(backend(`${base}/evaluations`), []) : [],
     ]);
-    refs.requests.set(r.id, { version: r.version, stage: r.stage, status: r.status, posting, strategy, grid, synthesis, decision });
+    refs.requests.set(r.id, { version: r.version, stage: r.stage, status: r.status, skills: r.skills || [], posting, strategy, grid, synthesis, decision });
     const rec = mapRequest(r, { posting, strategy, grid, synthesis, decision });
+    // The return comment lives in the thread (kind "return"); show the latest one on the card.
+    if (r.status === 'returned' && !rec.returnReason) {
+      const lastReturn = [...(commentRows || [])].reverse().find((c) => c.kind === 'return');
+      rec.returnReason = lastReturn?.body || '';
+    }
     recruitments.push(rec);
     for (const c of commentRows || []) {
       comments.push({ id: c.id, recruitmentId: r.id, author: c.author?.full_name || '', role: roleLabel(c.author_role),
-        text: c.body, date: stamp(c.created_at), kind: c.kind });
+        authorRole: c.author_role, text: c.body, date: stamp(c.created_at), kind: c.kind, version: c.submission_no ?? null });
     }
     for (const a of apps || []) {
       refs.applications.set(a.id, { version: a.version, status: a.status, request_id: r.id });
@@ -373,7 +424,7 @@ async function doLoad(user) {
           candidateName: ce.candidate_name, evaluatorName: e.assessor_name, gridVersion: rec.gridVersion,
           flagged: false, flagNote: '', status: e.submitted_at ? 'submitted' : 'draft', locked: Boolean(e.submitted_at),
           round: 1, updatedAt: stamp(e.submitted_at), lockedAt: stamp(e.submitted_at),
-          criteria: (e.scores || []).map((s) => ({ name: s.skill_label, weight: 0, score: s.score, observation: s.observation || '', evidence: '' })),
+          criteria: (e.scores || []).map((s) => ({ name: s.skill ?? s.skill_label ?? '', weight: 0, score: s.score, observation: s.observation || '', evidence: '' })),
           globalComment: e.general_assessment || '', recommendation: e.recommendation || '',
           assessorId: e.assessor_id,
         });
@@ -441,7 +492,8 @@ async function doLoad(user) {
   let assignments = [];
   if (role === 'hr') {
     assignments = ((await quiet(allPages('/assignments'), [])) || []).map((a) => ({
-      id: a.id, recruitmentId: a.request_id, userName: refs.usersById.get(a.user_id)?.name || a.user_id,
+      id: a.id, recruitmentId: a.request_id, userId: a.user_id, roleCode: a.role_in_request,
+      userName: refs.usersById.get(a.user_id)?.name || a.user_id,
       role: roleLabel(a.role_in_request), startDate: day(a.starts_at), endDate: day(a.ends_at) || '', note: '', active: a.active,
     }));
   }

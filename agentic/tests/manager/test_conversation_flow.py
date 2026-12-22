@@ -43,7 +43,7 @@ def test_questions_come_several_at_once_required_first(make_client):
     keys = [k for batch in llm.asked for k in batch]
     assert all(keys.count(k) <= 2 for k in keys)  # a point is asked at most twice
     assert "team" not in llm.asked[-1]  # answered in an earlier message, so no longer asked
-    assert "Envoyer à la DRH" in turns[-1]["assistant_message"]
+    assert "revoir ma demande" in turns[-1]["assistant_message"]
 
 
 def test_request_summary_is_never_written_in_the_chat(make_client):
@@ -70,7 +70,7 @@ def test_detailed_first_message_needs_almost_no_questions(make_client):
     turn = client.post(BASE, json={"message": "2 développeurs backend Python à Alger pour février, "
                                               "API du portail client, 2 ans, encadrés"}, headers=MANAGER).json()
     assert turn["status"] == "ready_for_review"
-    assert "Envoyer à la DRH" in turn["assistant_message"]
+    assert "revoir ma demande" in turn["assistant_message"]
     assert llm.asked == []
 
 
@@ -101,12 +101,32 @@ def test_second_click_does_not_send_twice(make_client):
     assert len(client.get("/hr/hiring-requests", headers=HR).json()) == 1
 
 
-def test_incomplete_request_cannot_be_sent(make_client):
+def test_incomplete_request_is_sent_with_points_to_clarify(make_client):
+    # The manager's click on « Envoyer à la DRH » sends; the gaps are listed for HR instead of blocking.
     client, _ = make_client([DraftUpdate(job_title="Comptable")])
     conv_id = client.post(BASE, json={"message": "Je cherche un comptable"}, headers=MANAGER).json()["conversation_id"]
     response = client.post(f"{BASE}/{conv_id}/submit", json={"confirm": True}, headers=MANAGER)
-    assert response.status_code == 409
-    assert "missions" in response.json()["error"]["message"]
+    assert response.status_code == 200, response.text
+    assert len(client.get("/hr/hiring-requests", headers=HR).json()) == 1
+
+
+def test_ready_for_hr_marks_every_gap():
+    from datetime import date
+
+    from app.manager.interview import TO_CONFIRM, ready_for_hr
+    from app.schemas.recruitment import RecruitmentDraft, SkillCategory, SkillRequirement
+
+    d = ready_for_hr(RecruitmentDraft(job_title="Comptable", location="Alger et Oran", start_date="février 2027",
+                                      skills=[SkillRequirement(name="Sage", category=SkillCategory.nice_to_have)]),
+                     unrated={"sage"}, today=date(2026, 12, 22))
+    assert d.location == "Alger" and d.headcount == 1 and d.start_date == "2027-02-01"
+    assert d.responsibilities == [TO_CONFIRM + "."]
+    assert d.skills[0].category == SkillCategory.must_have
+    assert "Points à préciser avec la DRH" in d.additional_info and "février 2027" in d.additional_info
+    complete = RecruitmentDraft(job_title="X", location="Alger", start_date="2027-03-01", headcount=2,
+                                responsibilities=["Tenir la comptabilité"], reason="workload",
+                                skills=[SkillRequirement(name="Sage", category=SkillCategory.must_have)])
+    assert ready_for_hr(complete, unrated=set()).additional_info is None
 
 
 def test_submit_without_confirmation_is_refused(make_client):
@@ -179,4 +199,4 @@ def test_chat_never_lists_what_is_missing(make_client):
     conv_id = client.post(BASE, json={"message": "Un comptable"}, headers=MANAGER).json()["conversation_id"]
     turn = client.post(f"{BASE}/{conv_id}/messages", json={"message": "je ne sais pas"}, headers=MANAGER).json()
     assert "Il manque" not in turn["assistant_message"]
-    assert "Envoyer à la DRH" in turn["assistant_message"]
+    assert "revoir ma demande" in turn["assistant_message"]

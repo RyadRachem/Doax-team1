@@ -7,6 +7,7 @@ import { FormField } from '../../components/FormField.jsx';
 import { useToast } from '../../components/useToast.js';
 import { useAuth } from '../../auth/useAuth.js';
 import { declareAvailability, useRecruitmentStore } from '../../services/recruitmentService.js';
+import { guardSubmit } from '../../components/guardSubmit.js';
 
 export default function OperationnelAvailabilityPage() {
   const { user } = useAuth();
@@ -23,7 +24,7 @@ export default function OperationnelAvailabilityPage() {
     (a) => !user?.name || a.evaluatorName === user.name,
   );
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     if (type !== 'available' && !reason.trim()) {
       showToast({
@@ -34,7 +35,7 @@ export default function OperationnelAvailabilityPage() {
     }
 
     try {
-      const result = declareAvailability({
+      const result = await declareAvailability({
         date,
         start,
         end,
@@ -72,7 +73,7 @@ export default function OperationnelAvailabilityPage() {
       <div className="rc-split-grid">
         <Card>
           <h2 style={{ marginBottom: 'var(--space-4)' }}>Déclarer un créneau</h2>
-          <form className="rc-stack" onSubmit={handleSubmit}>
+          <form className="rc-stack" onSubmit={guardSubmit(handleSubmit)}>
             <FormField
               id="avl-date"
               label="Date"

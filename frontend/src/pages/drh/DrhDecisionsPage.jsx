@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { demo } from '../../services/agentApi.js';
+import { LiveDecisionPanel } from '../../components/decision/LiveDecisionPanel.jsx';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -17,6 +19,7 @@ import { NO_CANDIDATE } from '../../config/workflow.js';
 import { buildDecisionComparison } from '../../services/challengeEngine.js';
 import {
   FINAL_DECISION_STATUSES,
+  LIVE_DECISION_LABELS,
   computeDecisionStatus,
   getDecisionChoiceLabel,
   proposeFinalDecision,
@@ -34,7 +37,7 @@ export default function DrhDecisionsPage() {
 
   const finalCases = recruitments.filter((r) => r.currentStep >= 8);
 
-  function handlePropose(recId, choice) {
+  async function handlePropose(recId, choice) {
     const note = (notes[recId] || '').trim();
     if (!note) {
       showToast({
@@ -44,7 +47,7 @@ export default function DrhDecisionsPage() {
       return;
     }
     try {
-      proposeFinalDecision({
+      await proposeFinalDecision({
         id: recId,
         candidateId: choice,
         note,
@@ -59,9 +62,9 @@ export default function DrhDecisionsPage() {
     }
   }
 
-  function handleRecordOfficial(recId) {
+  async function handleRecordOfficial(recId) {
     try {
-      recordFinalDecision({
+      await recordFinalDecision({
         id: recId,
         note: notes[recId] || '',
         actor: user || 'Samira Haddad',
@@ -75,7 +78,7 @@ export default function DrhDecisionsPage() {
     }
   }
 
-  function handleAdditionalEval(recId) {
+  async function handleAdditionalEval(recId) {
     const reason = (additionalReasons[recId] || '').trim();
     if (!reason) {
       showToast({
@@ -85,7 +88,7 @@ export default function DrhDecisionsPage() {
       return;
     }
     try {
-      requestAdditionalEvaluation({
+      await requestAdditionalEvaluation({
         id: recId,
         reason,
         actor: user || 'Samira Haddad',
@@ -139,14 +142,21 @@ export default function DrhDecisionsPage() {
                   <div>
                     <div className="rc-row">
                       <h2>{rec.title}</h2>
-                      <StatusBadge status={statusMeta.tone} label={statusMeta.label} />
+                      <StatusBadge status={statusMeta.tone} label={demo ? statusMeta.label : (LIVE_DECISION_LABELS[decisionStatus] || statusMeta.label)} />
                     </div>
-                    <p className="rc-muted">
-                      {rec.id} · Grille active : <strong>{rec.gridVersion || '—'}</strong> · Proposition DRH :{' '}
-                      <strong>{getDecisionChoiceLabel(fd.drhVote, finalists)}</strong> · Approbation Responsable :{' '}
-                      <strong>{getDecisionChoiceLabel(fd.responsableVote, finalists)}</strong>
-                      {fd.recordedAt ? ` · Enregistré le ${fd.recordedAt}` : ''}
-                    </p>
+                    {demo ? (
+                      <p className="rc-muted">
+                        {rec.id} · Grille active : <strong>{rec.gridVersion || '—'}</strong> · Proposition DRH :{' '}
+                        <strong>{getDecisionChoiceLabel(fd.drhVote, finalists)}</strong> · Approbation Responsable :{' '}
+                        <strong>{getDecisionChoiceLabel(fd.responsableVote, finalists)}</strong>
+                        {fd.recordedAt ? ` · Enregistré le ${fd.recordedAt}` : ''}
+                      </p>
+                    ) : (
+                      <p className="rc-muted">
+                        Grille active : <strong>{rec.gridVersion || '—'}</strong>
+                        {fd.recordedAt ? ` · Enregistrée le ${fd.recordedAt}` : ''}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -256,7 +266,9 @@ export default function DrhDecisionsPage() {
                   </div>
                 ) : null}
 
-                {!isRecorded ? (
+                {!demo ? (
+                  <LiveDecisionPanel rec={rec} candidates={finalists} role="drh" />
+                ) : !isRecorded ? (
                   <div
                     className="rc-stack-sm"
                     style={{

@@ -2,7 +2,7 @@
 
 HR bootstraps the team -> every new user changes the temporary password -> the manager writes
 a request (incomplete submit, return loop, approval) -> HR assigns a recruiter and an internal
-evaluator -> the manager builds the grid -> the recruiter's posting and strategy go through HR
+evaluator -> the recruiter builds the grid -> the recruiter's posting and strategy go through HR
 review (stages 3 -> 4 -> 5) -> candidates apply (with an imported CV profile) -> the internal
 evaluator sets up skills and plans interviews (suggestions, slots, conflicts, invitation,
 candidate confirmation) -> an assessor withdraws and the interview is rescheduled -> assessors
@@ -198,9 +198,9 @@ def test_whole_recruitment_journey(client, make_user, auth, mail, db):
     assert ok(client.get("/requests", headers=h["evaluator"]))["total"] == 1
 
     # ------------------------------------------------------------------ 4. evaluation grid
-    grid = ok(client.put(f"/requests/{rid}/grid", json=GRID, headers=h["manager"]))
+    grid = ok(client.put(f"/requests/{rid}/grid", json=GRID, headers=h["recruiter"]))
     assert grid["version_no"] == 1 and len(grid["criteria"]) == 2
-    refused(client.put(f"/requests/{rid}/grid", json=GRID, headers=h["recruiter"]), 403)
+    refused(client.put(f"/requests/{rid}/grid", json=GRID, headers=h["hr"]), 403)
     assert ok(client.get(f"/requests/{rid}/grid", headers=h["evaluator"]))["id"] == grid["id"]
 
     # ------------------------------------------------------------------ 5. posting (stage 3 -> 4)

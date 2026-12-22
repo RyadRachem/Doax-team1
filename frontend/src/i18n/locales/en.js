@@ -89,7 +89,7 @@ export const en = {
   dashboard: {
     hello: 'Hello',
     helloName: 'Hello, {{name}}',
-    responsableSubtitle: 'Manage your recruitment requests, lock evaluation grids, and track progress across all 9 steps.',
+    responsableSubtitle: 'Manage your recruitment requests, give your opinion on shortlists, and track progress across all 9 steps.',
     evalGridsBtn: 'Evaluation Grids',
     activeFiles: 'Active Files',
     activeFilesHint: 'Across the 9-step workflow',

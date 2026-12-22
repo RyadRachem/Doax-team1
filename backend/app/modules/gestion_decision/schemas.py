@@ -26,6 +26,13 @@ class VersionOnly(Strict):
     version: int = Field(ge=1)
 
 
+class CloseIn(Strict):
+    """HR officially records the decision both sides approved, then closes the recruitment."""
+
+    version: int = Field(ge=1)
+    justification: str | None = Field(None, max_length=2000)
+
+
 class ReasonIn(Strict):
     version: int = Field(ge=1)
     reason: Justification

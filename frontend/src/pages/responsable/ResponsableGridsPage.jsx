@@ -186,7 +186,7 @@ export default function ResponsableGridsPage() {
                     disabled={rec.gridLocked}
                     className="rc-input-inline"
                     style={{ width: 88 }}
-                    value={s.weight}
+                    value={s.weight ?? ''}
                     onChange={(e) => setWeight(idx, e.target.value)}
                   />
                 </label>

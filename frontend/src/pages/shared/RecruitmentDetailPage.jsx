@@ -7,6 +7,7 @@ import { EmptyState } from '../../components/EmptyState.jsx';
 import { ForbiddenPage } from './ErrorPages.jsx';
 import { useAuth } from '../../auth/useAuth.js';
 import { ROLES } from '../../config/navConfig.js';
+import { APPLICATION_STAGES, SKILL_TIER_KEYS } from '../../config/workflow.js';
 import { getWorkflowSteps, useRecruitmentStore } from '../../services/recruitmentService.js';
 
 export default function RecruitmentDetailPage() {
@@ -101,7 +102,7 @@ export default function RecruitmentDetailPage() {
             {rec.skills.map((s) => (
               <div key={s.name} className="rc-row-between">
                 <span>
-                  <strong>{s.name}</strong> ({s.level})
+                  <strong>{s.name}</strong> ({SKILL_TIER_KEYS[s.tier] || s.level || s.tier})
                 </span>
                 <span className="rc-pill">{s.weight} %</span>
               </div>
@@ -131,7 +132,9 @@ export default function RecruitmentDetailPage() {
                     <Users size={15} aria-hidden="true" />
                     <strong>{c.name}</strong>
                   </span>
-                  <span className="rc-pill">{c.matchScore} % · {c.stage}</span>
+                  <span className="rc-pill">
+                    {c.matchScore} % · {APPLICATION_STAGES[c.stage]?.label || c.stage}
+                  </span>
                 </div>
               ))}
             </div>

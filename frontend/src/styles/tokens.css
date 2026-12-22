@@ -1,0 +1,154 @@
+:root {
+  /* Brand & surface palette — Recrulia (TC/ Figma reference) */
+  --navy-900: #090623;
+  --navy-800: #161142;
+  --navy-700: #221B5E;
+  --orange-500: #FF8A00;
+  --orange-600: #E07600;
+  --peach-100: #FDE8D2;
+  --peach-200: #F7D3AE;
+  --lavender-400: #96A6DA;
+  --lavender-200: #C8D1EE;
+  --lavender-100: #EEF1FB;
+  --cream-200: #F8DCC4;
+
+  --bg: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-subtle: #F4F4F8;
+  --border: #E2E1EE;
+  --text: #090623;
+  --text-muted: #5C5A7A;
+  --white: #FFFFFF;
+
+  /* Semantic tokens */
+  --heading: var(--navy-900);
+  --accent-text: var(--navy-900);
+  --accent-border: var(--orange-500);
+  --focus-color: var(--navy-900);
+  --surface-welcome: var(--surface);
+  --surface-hover: #F8F8FC;
+  --danger-hover-bg: #FECACA;
+
+  /* Subtle elevation (used strictly on popovers & modals) */
+  --shadow-sm: 0 1px 2px rgba(9, 6, 35, 0.05);
+  --shadow-md: 0 6px 20px rgba(9, 6, 35, 0.1);
+  --shadow-lg: 0 18px 42px rgba(9, 6, 35, 0.18);
+
+  /* Dark-surface text tokens */
+  --text-on-navy: #FFFFFF;
+  --text-on-navy-muted: rgba(255, 255, 255, 0.72);
+  --placeholder-on-navy: rgba(255, 255, 255, 0.6);
+  --border-on-navy: rgba(255, 255, 255, 0.14);
+
+  /* Semantic status badge tokens (contrast >= 4.5:1) */
+  --status-progress-bg: #EEF1FB;
+  --status-progress-text: #1E2761;
+  --status-progress-border: #C8D1EE;
+
+  --status-waiting-bg: #FDE8D2;
+  --status-waiting-text: #4A280A;
+  --status-waiting-border: #F2C79B;
+
+  --status-returned-bg: #FEF3C7;
+  --status-returned-text: #78350F;
+  --status-returned-border: #F59E0B;
+
+  --status-rejected-bg: #FEE2E2;
+  --status-rejected-text: #991B1B;
+  --status-rejected-border: #FCA5A5;
+
+  --status-accepted-bg: #DCFCE7;
+  --status-accepted-text: #166534;
+  --status-accepted-border: #86EFAC;
+
+  --status-closed-bg: #ECEBF4;
+  --status-closed-text: #454361;
+  --status-closed-border: #D0CFE0;
+
+  /* Extended semantic tones (contrast >= 4.5:1) */
+  --status-info-bg: #E0F2FE;
+  --status-info-text: #075985;
+  --status-info-border: #7DD3FC;
+
+  --status-success-bg: #D1FAE5;
+  --status-success-text: #065F46;
+  --status-success-border: #6EE7B7;
+
+  --status-warning-bg: #FFEDD5;
+  --status-warning-text: #9A3412;
+  --status-warning-border: #FDBA74;
+
+  --status-danger-bg: #FFE4E6;
+  --status-danger-text: #9F1239;
+  --status-danger-border: #FDA4AF;
+
+  --status-purple-bg: #EEF1FB;
+  --status-purple-text: #1E2761;
+  --status-purple-border: #C8D1EE;
+
+  --status-neutral-bg: #F1F5F9;
+  --status-neutral-text: #334155;
+  --status-neutral-border: #CBD5E1;
+
+  /* Corner radius */
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --radius-circle: 50%;
+
+  --focus-ring: 0 0 0 3px rgba(9, 6, 35, 0.14);
+
+  /* 4px-based spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --text-display-size: 40px;
+  --text-display-lh: 48px;
+  --text-display-weight: 700;
+
+  --text-h1-size: 28px;
+  --text-h1-lh: 36px;
+  --text-h1-weight: 700;
+
+  --text-h2-size: 20px;
+  --text-h2-lh: 28px;
+  --text-h2-weight: 600;
+
+  --text-body-size: 16px;
+  --text-body-lh: 24px;
+  --text-body-weight: 400;
+
+  --text-nav-size: 15px;
+  --text-nav-lh: 20px;
+  --text-nav-weight: 500;
+
+  --text-small-size: 14px;
+  --text-small-lh: 20px;
+  --text-small-weight: 500;
+
+  --text-label-size: 13px;
+  --text-label-lh: 16px;
+  --text-label-weight: 600;
+
+  /* Layout & component dimensions */
+  --sidebar-width: 248px;
+  --sidebar-collapsed-width: 72px;
+  --header-height: 52px;
+  --content-max-width: 1180px;
+  --control-height: 44px;
+  --nav-item-height: 42px;
+
+  /* Transitions */
+  --transition-fast: 150ms ease;
+}

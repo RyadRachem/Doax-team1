@@ -1,0 +1,43 @@
+.rc-stepbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.rc-stepbar__caption {
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.rc-stepbar__track {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.rc-stepbar__seg {
+  height: 5px;
+  border-radius: var(--radius-pill);
+  background-color: var(--peach-100);
+  transition: background-color 240ms var(--ease-standard, ease);
+}
+
+.rc-stepbar__seg--done {
+  background-color: var(--lavender-400);
+}
+
+.rc-stepbar__seg--current {
+  background-color: var(--orange-500);
+}
+
+.rc-stepbar__seg--returned {
+  background-color: var(--status-returned-border);
+}
+
+.rc-stepbar__seg--rejected {
+  background-color: var(--status-rejected-text);
+}

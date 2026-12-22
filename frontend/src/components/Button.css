@@ -1,0 +1,110 @@
+.rc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: var(--text-nav-size);
+  line-height: 20px;
+  border: 1px solid transparent;
+  padding: 0 var(--space-4);
+  transition: background-color var(--transition-fast), border-color var(--transition-fast),
+    color var(--transition-fast), opacity var(--transition-fast);
+  white-space: nowrap;
+}
+
+.rc-btn--md {
+  min-height: var(--control-height);
+}
+
+.rc-btn--sm {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-small-size);
+}
+
+.rc-btn--full {
+  width: 100%;
+}
+
+/* Action principale — Orange Recrulia + texte marine foncé (contraste AAA) */
+.rc-btn--primary {
+  background-color: var(--orange-500);
+  color: var(--navy-900);
+  font-weight: 700;
+}
+
+.rc-btn--primary:hover:not(:disabled) {
+  background-color: var(--orange-600);
+}
+
+/* Action secondaire — Pêche doux + texte marine (maquette TC/) */
+.rc-btn--secondary {
+  background-color: var(--peach-100);
+  border-color: transparent;
+  color: var(--navy-900);
+}
+
+.rc-btn--secondary:hover:not(:disabled) {
+  background-color: var(--peach-200);
+}
+
+.rc-btn--outline {
+  background-color: var(--surface);
+  border-color: var(--border);
+  color: var(--navy-900);
+}
+
+.rc-btn--outline:hover:not(:disabled) {
+  background-color: var(--surface-subtle);
+  border-color: var(--lavender-400);
+}
+
+.rc-btn--navy {
+  background-color: var(--navy-900);
+  color: var(--white);
+}
+
+.rc-btn--navy:hover:not(:disabled) {
+  background-color: var(--navy-800);
+}
+
+.rc-btn--ghost {
+  background-color: transparent;
+  color: var(--heading);
+}
+
+.rc-btn--ghost:hover:not(:disabled) {
+  background-color: var(--lavender-100);
+}
+
+.rc-btn--danger {
+  background-color: var(--status-rejected-bg);
+  border-color: var(--status-rejected-border);
+  color: var(--status-rejected-text);
+}
+
+.rc-btn--danger:hover:not(:disabled) {
+  background-color: var(--danger-hover-bg);
+}
+
+.rc-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rc-btn__spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: rc-spin var(--motion-spin, 850ms) linear infinite;
+}
+
+@keyframes rc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

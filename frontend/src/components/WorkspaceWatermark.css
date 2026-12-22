@@ -1,0 +1,30 @@
+.rc-watermark {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: min(560px, 55vw);
+  height: auto;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  contain: layout paint;
+}
+
+.rc-watermark__svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+@media (max-width: 767px) {
+  .rc-watermark {
+    width: 320px;
+    opacity: 0.7;
+  }
+}
+
+@media print {
+  .rc-watermark {
+    display: none;
+  }
+}

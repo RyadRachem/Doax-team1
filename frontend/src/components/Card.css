@@ -1,0 +1,18 @@
+.rc-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.rc-card--pad-none {
+  padding: 0;
+}
+
+.rc-card--pad-sm {
+  padding: var(--space-4);
+}
+
+.rc-card--pad-md {
+  padding: var(--space-6);
+}

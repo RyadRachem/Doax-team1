@@ -1,0 +1,59 @@
+.rc-toast-region {
+  position: fixed;
+  bottom: var(--space-6);
+  right: var(--space-6);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: min(380px, calc(100vw - 32px));
+}
+
+.rc-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--navy-900);
+  color: var(--white);
+  border: 1px solid var(--navy-800);
+  border-radius: var(--radius);
+}
+
+.rc-toast--success {
+  background-color: var(--status-accepted-bg);
+  color: var(--status-accepted-text);
+  border-color: var(--status-accepted-border);
+}
+
+.rc-toast--error {
+  background-color: var(--status-rejected-bg);
+  color: var(--status-rejected-text);
+  border-color: var(--status-rejected-border);
+}
+
+.rc-toast__icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.rc-toast__msg {
+  flex: 1;
+  font-size: var(--text-small-size);
+  line-height: var(--text-small-lh);
+  font-weight: 500;
+}
+
+.rc-toast__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius);
+  flex-shrink: 0;
+}
+
+.rc-toast__close:hover {
+  opacity: 0.75;
+}

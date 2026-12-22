@@ -7,7 +7,6 @@ import {
   ChevronDown,
   Mail,
   Lock,
-  ArrowLeft,
 } from 'lucide-react';
 import { useAuth } from '../../auth/useAuth.js';
 import { ROLE_CONFIG, getLandingPathForRole } from '../../config/navConfig.js';
@@ -17,7 +16,6 @@ import { useToast } from '../../components/useToast.js';
 import { useI18n } from '../../i18n/index.jsx';
 import './LoginPage.css';
 
-const TRANSITION_DURATION_MS = 1200;
 const LOGIN_EXIT_DURATION_MS = 460;
 const EASE_OUT_EXPO = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
@@ -44,8 +42,8 @@ function RecruliaMark() {
   return (
     <svg
       className="rc-login-mark"
-      width="74"
-      height="70"
+      width="184"
+      height="175"
       viewBox="0 0 137 130"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -90,21 +88,18 @@ export default function LoginPage() {
   const { showToast } = useToast();
   const navigate = useNavigate();
 
-  const [phase, setPhase] = useState('intro');
-  const [formAnimKey, setFormAnimKey] = useState(0);
   const [isExiting, setIsExiting] = useState(false);
   const screenRef = useRef(null);
-  const introRef = useRef(null);
   const brandRef = useRef(null);
+  const brandSloganRef = useRef(null);
   const cardRef = useRef(null);
   const emailFieldRef = useRef(null);
   const passwordFieldRef = useRef(null);
   const actionsRef = useRef(null);
   const demoRef = useRef(null);
-  const brandFlipRef = useRef(null);
-  const brandSloganRef = useRef(null);
   const activeAnimationsRef = useRef([]);
   const exitTimerRef = useRef(null);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [changeRequired, setChangeRequired] = useState(false);
@@ -115,51 +110,18 @@ export default function LoginPage() {
   const [authError, setAuthError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Subtle initial entrance animation when the Login page loads
   useLayoutEffect(() => {
-    activeAnimationsRef.current.forEach((anim) => anim.cancel());
-    activeAnimationsRef.current = [];
-
-    if (phase !== 'transition') {
-      return undefined;
-    }
-
     const anims = [];
 
-    if (introRef.current && typeof introRef.current.animate === 'function') {
-      anims.push(
-        introRef.current.animate(
-          [
-            { opacity: 1, transform: 'translate3d(-50%, -18%, 0)' },
-            { opacity: 0, transform: 'translate3d(-50%, 12px, 0)' },
-          ],
-          { duration: 360, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'both' },
-        ),
-      );
-    }
-
     if (brandRef.current && typeof brandRef.current.animate === 'function') {
-      const flip = brandFlipRef.current;
-      let startTransform = 'translate3d(0, 48px, 0) scale(1.25)';
-
-      if (flip) {
-        const endRect = brandRef.current.getBoundingClientRect();
-        const prevCenterX = flip.left + flip.width / 2;
-        const prevCenterY = flip.top + flip.height / 2;
-        const endCenterX = endRect.left + endRect.width / 2;
-        const endCenterY = endRect.top + endRect.height / 2;
-        const dx = prevCenterX - endCenterX;
-        const dy = prevCenterY - endCenterY;
-        const scale = endRect.width > 0 ? Math.min(Math.max(flip.width / endRect.width, 0.85), 1.65) : 1.25;
-        startTransform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
-      }
-
       anims.push(
         brandRef.current.animate(
           [
-            { transform: startTransform },
-            { transform: 'translate3d(0, 0, 0) scale(1)' },
+            { opacity: 0, transform: 'translate3d(0, 16px, 0) scale(0.96)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
           ],
-          { duration: 780, easing: EASE_OUT_EXPO, fill: 'both' },
+          { duration: 680, easing: EASE_OUT_EXPO, fill: 'both' },
         ),
       );
     }
@@ -171,7 +133,7 @@ export default function LoginPage() {
             { opacity: 0, transform: 'translate3d(0, 18px, 0)' },
             { opacity: 1, transform: 'translate3d(0, 0, 0)' },
           ],
-          { duration: 680, delay: 200, easing: EASE_OUT_EXPO, fill: 'both' },
+          { duration: 680, delay: 120, easing: EASE_OUT_EXPO, fill: 'both' },
         ),
       );
     }
@@ -180,19 +142,19 @@ export default function LoginPage() {
       anims.push(
         cardRef.current.animate(
           [
-            { opacity: 0, transform: 'translate3d(0, 25px, 0) scale(0.97)' },
+            { opacity: 0, transform: 'translate3d(0, 22px, 0) scale(0.97)' },
             { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' },
           ],
-          { duration: 700, delay: 120, easing: EASE_OUT_EXPO, fill: 'both' },
+          { duration: 700, delay: 80, easing: EASE_OUT_EXPO, fill: 'both' },
         ),
       );
     }
 
     const staggered = [
-      { el: emailFieldRef.current, delay: 220 },
-      { el: passwordFieldRef.current, delay: 320 },
-      { el: actionsRef.current, delay: 420 },
-      { el: demoRef.current, delay: 520 },
+      { el: emailFieldRef.current, delay: 180 },
+      { el: passwordFieldRef.current, delay: 280 },
+      { el: actionsRef.current, delay: 380 },
+      { el: demoRef.current, delay: 480 },
     ];
 
     staggered.forEach(({ el, delay }) => {
@@ -215,18 +177,7 @@ export default function LoginPage() {
       anims.forEach((anim) => anim.cancel());
       activeAnimationsRef.current = [];
     };
-  }, [phase, formAnimKey]);
-
-  useEffect(() => {
-    if (phase === 'transition') {
-      const timerId = window.setTimeout(() => {
-        setPhase('login');
-      }, TRANSITION_DURATION_MS);
-      return () => window.clearTimeout(timerId);
-    }
-
-    return undefined;
-  }, [phase]);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -289,20 +240,6 @@ export default function LoginPage() {
     }, LOGIN_EXIT_DURATION_MS);
   }
 
-  function handleContinue() {
-    if (phase === 'intro') {
-      if (brandRef.current) {
-        brandFlipRef.current = brandRef.current.getBoundingClientRect();
-      }
-      setFormAnimKey((prev) => prev + 1);
-      setPhase('transition');
-    }
-  }
-
-  function handleReplayIntro() {
-    setPhase('intro');
-  }
-
   function validateForm() {
     const nextErrors = { email: '', password: '' };
     const trimmedEmail = email.trim();
@@ -360,11 +297,8 @@ export default function LoginPage() {
     });
   }
 
-  const isIntro = phase === 'intro';
-  const isCardVisible = phase !== 'intro';
-
   return (
-    <div ref={screenRef} className={`rc-login-screen rc-login-screen--${phase}`}>
+    <div ref={screenRef} className="rc-login-screen">
       <div className="rc-login-screen__glow" aria-hidden="true" />
       <div className="rc-login-particles" aria-hidden="true">
         {BG_PARTICLES.map((particle) => (
@@ -383,48 +317,17 @@ export default function LoginPage() {
         ))}
       </div>
 
-      <main className={`rc-login-container rc-login-container--${phase}`}>
-        <div className={`rc-login-brand-panel rc-login-brand-panel--${phase}`}>
-          <div ref={brandRef} className={`rc-login-brand rc-login-brand--${phase}`}>
+      <main className="rc-login-container">
+        <div className="rc-login-brand-panel">
+          <div ref={brandRef} className="rc-login-brand">
             <div className="rc-login-mark-stage">
               <span className="rc-login-mark-halo" aria-hidden="true" />
-              <svg
-                className="rc-login-orbit"
-                viewBox="0 0 120 120"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                aria-hidden="true"
-              >
-                <defs>
-                  <linearGradient id="rcOrbitStreak" x1="12" y1="88" x2="108" y2="34" gradientUnits="userSpaceOnUse">
-                    <stop offset="0%" stopColor="#FF8500" stopOpacity="0" />
-                    <stop offset="45%" stopColor="#FFD28A" stopOpacity="0.95" />
-                    <stop offset="75%" stopColor="#FF8500" stopOpacity="1" />
-                    <stop offset="100%" stopColor="#FF8500" stopOpacity="0" />
-                  </linearGradient>
-                </defs>
-                <ellipse
-                  className="rc-login-orbit__arc"
-                  cx="60"
-                  cy="62"
-                  rx="46"
-                  ry="30"
-                  transform="rotate(-24 60 62)"
-                  stroke="url(#rcOrbitStreak)"
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                />
-              </svg>
               <RecruliaMark />
             </div>
             <span className="rc-login-brand__name">Recrulia</span>
           </div>
 
-          <div
-            ref={brandSloganRef}
-            className={`rc-login-brand-slogan rc-login-brand-slogan--${phase}`}
-            aria-hidden={isIntro}
-          >
+          <div ref={brandSloganRef} className="rc-login-brand-slogan">
             <h2 className="rc-login-brand-slogan__title">
               Le recrutement, du besoin à la décision.
             </h2>
@@ -434,227 +337,178 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div
-          ref={introRef}
-          className={`rc-login-intro rc-login-intro--${phase}`}
-          aria-hidden={!isIntro}
-          inert={!isIntro}
-        >
-          <p className="rc-login-intro__slogan">
-            Le recrutement, du besoin à la décision.
-          </p>
-          <button
-            type="button"
-            className="rc-login-intro__cta"
-            onClick={handleContinue}
-          >
-            CONTINUER
-          </button>
-        </div>
-
-        <div className={`rc-login-form-panel rc-login-form-panel--${phase}`}>
+        <div className="rc-login-form-panel">
           <section
             ref={cardRef}
-            className={`rc-login-card rc-login-card--${phase}`}
+            className="rc-login-card"
             aria-labelledby="login-heading"
-            aria-hidden={isIntro}
-            inert={isIntro}
           >
-          <div className="rc-login-card__header">
             <h1 id="login-heading" className="rc-login-card__title">
               Connexion
             </h1>
-            <button
-              type="button"
-              className="rc-login-back"
-              onClick={handleReplayIntro}
-              aria-label="Retour à l’écran d’accueil"
-            >
-              <ArrowLeft size={15} aria-hidden="true" />
-              <span>Retour</span>
-            </button>
-          </div>
 
-          <form
-            key={formAnimKey}
-            className="rc-login-form"
-            onSubmit={handleSubmit}
-            noValidate
-          >
-            <div
-              ref={emailFieldRef}
-              className={`rc-login-field ${isCardVisible ? '' : 'rc-login-stagger-hidden'}`.trim()}
-            >
-              <label htmlFor="login-email" className="rc-login-label">
-                Adresse e-mail
-              </label>
-              <div className="rc-login-input-wrap">
-                <Mail
-                  size={17}
-                  className="rc-login-input-icon"
-                  aria-hidden="true"
-                />
-                <input
-                  id="login-email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="prenom@entreprise.com"
-                  className={`rc-login-input rc-login-input--with-icon ${fieldErrors.email ? 'rc-login-input--error' : ''}`.trim()}
-                  value={email}
-                  onChange={(e) => {
-                    setEmail(e.target.value);
-                    setChangeRequired(false);
-                    setNewPassword('');
-                    if (fieldErrors.email) {
-                      setFieldErrors((prev) => ({ ...prev, email: '' }));
-                    }
-                    if (authError) setAuthError('');
-                  }}
-                  required
-                />
+            <form className="rc-login-form" onSubmit={handleSubmit} noValidate>
+              <div ref={emailFieldRef} className="rc-login-field">
+                <label htmlFor="login-email" className="rc-login-label">
+                  Adresse e-mail
+                </label>
+                <div className="rc-login-input-wrap">
+                  <Mail
+                    size={17}
+                    className="rc-login-input-icon"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="login-email"
+                    type="email"
+                    autoComplete="email"
+                    placeholder="prenom@entreprise.com"
+                    className={`rc-login-input rc-login-input--with-icon ${fieldErrors.email ? 'rc-login-input--error' : ''}`.trim()}
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setChangeRequired(false);
+                      setNewPassword('');
+                      if (fieldErrors.email) {
+                        setFieldErrors((prev) => ({ ...prev, email: '' }));
+                      }
+                      if (authError) setAuthError('');
+                    }}
+                    required
+                  />
+                </div>
+                {fieldErrors.email ? (
+                  <span className="rc-login-field-error" role="alert">
+                    {fieldErrors.email}
+                  </span>
+                ) : null}
               </div>
-              {fieldErrors.email ? (
-                <span className="rc-login-field-error" role="alert">
-                  {fieldErrors.email}
-                </span>
-              ) : null}
-            </div>
 
-            <div
-              ref={passwordFieldRef}
-              className={`rc-login-field ${isCardVisible ? '' : 'rc-login-stagger-hidden'}`.trim()}
-            >
-              <label htmlFor="login-password" className="rc-login-label">
-                Mot de passe
-              </label>
-              <div className="rc-login-input-wrap">
-                <Lock
-                  size={17}
-                  className="rc-login-input-icon"
-                  aria-hidden="true"
-                />
-                <input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  className={`rc-login-input rc-login-input--with-icon rc-login-input--pw ${fieldErrors.password ? 'rc-login-input--error' : ''}`.trim()}
-                  value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    if (fieldErrors.password) {
-                      setFieldErrors((prev) => ({ ...prev, password: '' }));
+              <div ref={passwordFieldRef} className="rc-login-field">
+                <label htmlFor="login-password" className="rc-login-label">
+                  Mot de passe
+                </label>
+                <div className="rc-login-input-wrap">
+                  <Lock
+                    size={17}
+                    className="rc-login-input-icon"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="login-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    placeholder="••••••••"
+                    className={`rc-login-input rc-login-input--with-icon rc-login-input--pw ${fieldErrors.password ? 'rc-login-input--error' : ''}`.trim()}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (fieldErrors.password) {
+                        setFieldErrors((prev) => ({ ...prev, password: '' }));
+                      }
+                      if (authError) setAuthError('');
+                    }}
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="rc-login-pw-toggle"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={
+                      showPassword
+                        ? 'Masquer le mot de passe'
+                        : 'Afficher le mot de passe'
                     }
-                    if (authError) setAuthError('');
-                  }}
-                  required
-                />
+                    aria-pressed={showPassword}
+                  >
+                    {showPassword ? (
+                      <EyeOff size={18} aria-hidden="true" />
+                    ) : (
+                      <Eye size={18} aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                {fieldErrors.password ? (
+                  <span className="rc-login-field-error" role="alert">
+                    {fieldErrors.password}
+                  </span>
+                ) : null}
+              </div>
+
+              {changeRequired && <label className="rc-login-label">
+                Nouveau mot de passe
+                <input type="password" autoComplete="new-password" required className="rc-login-input"
+                  value={newPassword} onChange={event => setNewPassword(event.target.value)} />
+              </label>}
+              {authError ? (
+                <div className="rc-login-alert" role="alert">
+                  <AlertCircle size={16} aria-hidden="true" />
+                  <span>{authError}</span>
+                </div>
+              ) : null}
+
+              <div ref={actionsRef} className="rc-login-actions">
                 <button
-                  type="button"
-                  className="rc-login-pw-toggle"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={
-                    showPassword
-                      ? 'Masquer le mot de passe'
-                      : 'Afficher le mot de passe'
-                  }
-                  aria-pressed={showPassword}
+                  type="submit"
+                  className="rc-login-submit"
+                  disabled={isSubmitting}
                 >
-                  {showPassword ? (
-                    <EyeOff size={18} aria-hidden="true" />
+                  {isSubmitting ? (
+                    <>
+                      <span className="rc-login-spinner" aria-hidden="true" />
+                      <span>Connexion en cours…</span>
+                    </>
                   ) : (
-                    <Eye size={18} aria-hidden="true" />
+                    <span>Se connecter</span>
                   )}
                 </button>
+
+                <button
+                  type="button"
+                  className="rc-login-forgot"
+                  onClick={handleForgotPassword}
+                >
+                  Mot de passe oublié ?
+                </button>
               </div>
-              {fieldErrors.password ? (
-                <span className="rc-login-field-error" role="alert">
-                  {fieldErrors.password}
-                </span>
-              ) : null}
-            </div>
+            </form>
 
-            {changeRequired && <label className="rc-login-label">
-              Nouveau mot de passe
-              <input type="password" autoComplete="new-password" required className="rc-login-input"
-                value={newPassword} onChange={event => setNewPassword(event.target.value)} />
-            </label>}
-            {authError ? (
-              <div className="rc-login-alert" role="alert">
-                <AlertCircle size={16} aria-hidden="true" />
-                <span>{authError}</span>
-              </div>
-            ) : null}
-
-            <div
-              ref={actionsRef}
-              className={`rc-login-actions ${isCardVisible ? '' : 'rc-login-stagger-hidden'}`.trim()}
-            >
-              <button
-                type="submit"
-                className="rc-login-submit"
-                disabled={isSubmitting}
-              >
-                {isSubmitting ? (
-                  <>
-                    <span className="rc-login-spinner" aria-hidden="true" />
-                    <span>Connexion en cours…</span>
-                  </>
-                ) : (
-                  <span>Se connecter</span>
-                )}
-              </button>
-
+            <div ref={demoRef} className="rc-login-demo" style={demo ? undefined : {display:'none'}}>
               <button
                 type="button"
-                className="rc-login-forgot"
-                onClick={handleForgotPassword}
+                className="rc-login-demo__toggle"
+                aria-expanded={showDemo}
+                onClick={() => setShowDemo((prev) => !prev)}
               >
-                Mot de passe oublié ?
+                <span>Accès démonstration (5 espaces internes)</span>
+                <ChevronDown
+                  size={15}
+                  className={`rc-login-demo__chevron ${showDemo ? 'rc-login-demo__chevron--open' : ''}`.trim()}
+                  aria-hidden="true"
+                />
               </button>
+
+              {showDemo ? (
+                <div className="rc-login-demo__list">
+                  {demoUsers.map((demoUser) => (
+                    <button
+                      key={demoUser.id}
+                      type="button"
+                      className="rc-login-demo__btn"
+                      onClick={() => handleDemoLogin(demoUser.role)}
+                    >
+                      <span className="rc-login-demo__role">
+                        {tr(ROLE_CONFIG[demoUser.role]?.label ?? demoUser.role)}
+                      </span>
+                      <span className="rc-login-demo__meta">
+                        {demoUser.name} · {demoUser.email}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
-          </form>
-
-          <div
-            ref={demoRef}
-            style={demo ? undefined : {display:'none'}}
-            className={`rc-login-demo ${isCardVisible ? '' : 'rc-login-stagger-hidden'}`.trim()}
-          >
-            <button
-              type="button"
-              className="rc-login-demo__toggle"
-              aria-expanded={showDemo}
-              onClick={() => setShowDemo((prev) => !prev)}
-            >
-              <span>Accès démonstration (5 espaces internes)</span>
-              <ChevronDown
-                size={15}
-                className={`rc-login-demo__chevron ${showDemo ? 'rc-login-demo__chevron--open' : ''}`.trim()}
-                aria-hidden="true"
-              />
-            </button>
-
-            {showDemo ? (
-              <div className="rc-login-demo__list">
-                {demoUsers.map((demoUser) => (
-                  <button
-                    key={demoUser.id}
-                    type="button"
-                    className="rc-login-demo__btn"
-                    onClick={() => handleDemoLogin(demoUser.role)}
-                  >
-                    <span className="rc-login-demo__role">
-                      {tr(ROLE_CONFIG[demoUser.role]?.label ?? demoUser.role)}
-                    </span>
-                    <span className="rc-login-demo__meta">
-                      {demoUser.name} · {demoUser.email}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </div>
-        </section>
+          </section>
         </div>
       </main>
     </div>

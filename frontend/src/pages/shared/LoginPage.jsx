@@ -41,8 +41,8 @@ function RecruliaMark() {
   return (
     <svg
       className="rc-login-mark"
-      width="148"
-      height="140"
+      width="184"
+      height="175"
       viewBox="0 0 137 130"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"

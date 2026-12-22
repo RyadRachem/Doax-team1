@@ -133,8 +133,8 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 36px;
-  padding: clamp(32px, 5vw, 64px);
+  gap: 48px;
+  padding: clamp(24px, 4vh, 48px) clamp(32px, 5vw, 64px) clamp(64px, 9vh, 110px);
   border: none;
   border-radius: 0;
   background: transparent;
@@ -146,13 +146,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
+  gap: 28px;
 }
 
 .rc-login-mark-stage {
   position: relative;
-  width: 148px;
-  height: 140px;
+  width: 184px;
+  height: 175px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -160,7 +160,7 @@
 
 .rc-login-mark-halo {
   position: absolute;
-  inset: -44px;
+  inset: -52px;
   border-radius: 50%;
   background: radial-gradient(
     circle,
@@ -168,7 +168,7 @@
     rgba(79, 125, 255, 0.14) 44%,
     transparent 72%
   );
-  filter: blur(14px);
+  filter: blur(16px);
   pointer-events: none;
   z-index: -1;
   animation: rc-login-halo-pulse 3.4s ease-in-out infinite;
@@ -178,9 +178,9 @@
   position: relative;
   z-index: 1;
   display: block;
-  width: 148px;
-  height: 140px;
-  filter: drop-shadow(0 12px 30px rgba(79, 125, 255, 0.34));
+  width: 184px;
+  height: 175px;
+  filter: drop-shadow(0 14px 34px rgba(79, 125, 255, 0.36));
 }
 
 .rc-login-brand__name {
@@ -532,8 +532,8 @@
 
   .rc-login-mark-stage,
   .rc-login-mark {
-    width: 108px;
-    height: 102px;
+    width: 128px;
+    height: 122px;
   }
 
   .rc-login-brand__name {
